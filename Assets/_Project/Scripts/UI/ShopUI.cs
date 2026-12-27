@@ -25,15 +25,15 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Button themesTabButton;
         [SerializeField] private Image themesTabBg;
 
-        [Header("4 Item Cards")]
-        [SerializeField] private GameObject[] cardRoots = new GameObject[4];
-        [SerializeField] private Image[] cardSwatchBg = new Image[4];
-        [SerializeField] private Image[] cardSwatchIcon = new Image[4];
-        [SerializeField] private Text[] cardTitleTexts = new Text[4];
-        [SerializeField] private Text[] cardSubtitleTexts = new Text[4];
-        [SerializeField] private Button[] cardActionButtons = new Button[4];
-        [SerializeField] private Image[] cardActionButtonBgs = new Image[4];
-        [SerializeField] private Text[] cardActionButtonTexts = new Text[4];
+        [Header("Item Cards (Up to 6: 4 Skins, 6 Themes incl. 2 Room Bonuses)")]
+        [SerializeField] private GameObject[] cardRoots = new GameObject[6];
+        [SerializeField] private Image[] cardSwatchBg = new Image[6];
+        [SerializeField] private Image[] cardSwatchIcon = new Image[6];
+        [SerializeField] private Text[] cardTitleTexts = new Text[6];
+        [SerializeField] private Text[] cardSubtitleTexts = new Text[6];
+        [SerializeField] private Button[] cardActionButtons = new Button[6];
+        [SerializeField] private Image[] cardActionButtonBgs = new Image[6];
+        [SerializeField] private Text[] cardActionButtonTexts = new Text[6];
 
         private ShopTab _activeTab = ShopTab.Skins;
         private BlockSkinSO[] _skins;
@@ -242,8 +242,22 @@ namespace JellyBlockBlast.UI
                 if (cardTitleTexts[i] != null) cardTitleTexts[i].text = theme.displayName;
                 if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = theme.subtitle;
 
-                ConfigureActionButton(i, unlocked, equipped, affordable, theme.price);
+                ConfigureThemeActionButton(i, unlocked, equipped, affordable, theme);
             }
+        }
+
+        private void ConfigureThemeActionButton(int idx, bool unlocked, bool equipped, bool affordable, BoardThemeSO theme)
+        {
+            if (!unlocked && theme.isRoomBonusReward)
+            {
+                if (cardActionButtons[idx] != null) cardActionButtons[idx].interactable = false;
+                cardActionButtonBgs[idx].color = new Color(0.42f, 0.28f, 0.64f, 0.92f);
+                cardActionButtonTexts[idx].text = string.IsNullOrEmpty(theme.unlockRequirementLabel) ? "ROOM BONUS" : theme.unlockRequirementLabel;
+                cardActionButtonTexts[idx].color = new Color(0.96f, 0.88f, 1.0f, 1f);
+                return;
+            }
+
+            ConfigureActionButton(idx, unlocked, equipped, affordable, theme.price);
         }
 
         private void ConfigureActionButton(int idx, bool unlocked, bool equipped, bool affordable, int price)

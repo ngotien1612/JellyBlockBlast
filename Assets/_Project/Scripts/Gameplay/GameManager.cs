@@ -30,6 +30,9 @@ namespace JellyBlockBlast.Gameplay
         [SerializeField] private LevelResultUI levelResultUI;
         [SerializeField] private MainMenuUI mainMenuUI;
         [SerializeField] private ShopUI shopUI;
+        [SerializeField] private RoomDecorUI roomDecorUI;
+        [SerializeField] private SettingsUI settingsUI;
+        [SerializeField] private AudioManager audioManager;
         [SerializeField] private ResponsiveLayoutController layoutController;
 
         [Header("Scene Visuals")]
@@ -107,6 +110,13 @@ namespace JellyBlockBlast.Gameplay
             gameplayRoot = gameplayContainer;
         }
 
+        public void SetPhase3References(RoomDecorUI decor, SettingsUI settings, AudioManager audio)
+        {
+            roomDecorUI = decor;
+            settingsUI = settings;
+            audioManager = audio;
+        }
+
         private void Awake()
         {
             Application.targetFrameRate = 60;
@@ -125,6 +135,7 @@ namespace JellyBlockBlast.Gameplay
             {
                 dragController.OnPieceDroppedOnBoard -= HandlePieceDroppedOnBoard;
                 dragController.OnTrayPieceDroppedOnHold -= HandleTrayPieceDroppedOnHold;
+                dragController.OnPiecePickedUp -= HandlePiecePickedUp;
                 dragController.OnSlotTapIntercept = null;
             }
             if (gridManager != null)
@@ -160,6 +171,7 @@ namespace JellyBlockBlast.Gameplay
         {
             saveManager.Initialize();
             levelController.Initialize();
+            audioManager?.Initialize(saveManager.Data.sfxEnabled, saveManager.Data.musicEnabled);
 
             // Resolve equipped skin & theme from save data
             ResolveEquippedAssets();
@@ -176,6 +188,7 @@ namespace JellyBlockBlast.Gameplay
             dragController.Initialize(gridManager, blockSpawner, holdSlotManager, activeSkin, mainCamera);
             dragController.OnPieceDroppedOnBoard += HandlePieceDroppedOnBoard;
             dragController.OnTrayPieceDroppedOnHold += HandleTrayPieceDroppedOnHold;
+            dragController.OnPiecePickedUp += HandlePiecePickedUp;
 
             boosterManager.Initialize(saveManager, blockSpawner, holdSlotManager, gridManager, mainCamera);
             dragController.OnSlotTapIntercept = boosterManager.HandleSlotTapForRotate;
@@ -194,10 +207,11 @@ namespace JellyBlockBlast.Gameplay
                 RestartGame,
                 ShowMainMenu,
                 OpenShop,
-                () => boosterManager.OnRotateButtonClicked(),
-                () => boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo),
-                () => boosterManager.OnHammerButtonClicked(),
-                () => boosterManager.CancelTargeting());
+                () => { audioManager?.PlayBoosterClick(); boosterManager.OnRotateButtonClicked(); },
+                () => { audioManager?.PlayBoosterClick(); boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo); },
+                () => { audioManager?.PlayBoosterClick(); boosterManager.OnHammerButtonClicked(); },
+                () => { audioManager?.PlayBoosterClick(); boosterManager.CancelTargeting(); },
+                OpenSettings);
 
             gameOverUI.Initialize(activeTheme, RestartGame);
             levelResultUI.Initialize(ShowMainMenu);
@@ -205,7 +219,9 @@ namespace JellyBlockBlast.Gameplay
             mainMenuUI.Initialize(
                 StartLevelMode,
                 StartEndlessMode,
-                OpenShop);
+                OpenShop,
+                OpenRoomDecor,
+                OpenSettings);
 
             shopUI.Initialize(
                 saveManager,
@@ -213,12 +229,26 @@ namespace JellyBlockBlast.Gameplay
                 availableThemes,
                 HandleSelectOrBuySkin,
                 HandleSelectOrBuyTheme,
-                HandleShopClosed);
+                HandleModalOverlayClosed);
+
+            roomDecorUI?.Initialize(
+                saveManager,
+                audioManager,
+                HandleRoomCompleted,
+                HandleModalOverlayClosed);
+
+            settingsUI?.Initialize(
+                saveManager,
+                audioManager,
+                ApplyAudioAndFeedbackSettings,
+                HandleResetProgress,
+                HandleModalOverlayClosed);
 
             saveManager.OnGoldChanged += HandleGoldChanged;
             saveManager.OnHighScoreChanged += HandleHighScoreChanged;
             saveManager.OnStarsChanged += HandleStarsChanged;
 
+            ApplyAudioAndFeedbackSettings();
             ApplySkinAndThemeLive(activeSkin, activeTheme);
 
             hudUI.SetBestScore(saveManager.Data.highScore);
@@ -226,6 +256,30 @@ namespace JellyBlockBlast.Gameplay
             mainMenuUI.Refresh(saveManager);
 
             layoutController.ForceRebuildLayout();
+        }
+
+        private void ApplyAudioAndFeedbackSettings()
+        {
+            if (saveManager == null || saveManager.Data == null) return;
+            audioManager?.ApplySettings(saveManager.Data.sfxEnabled, saveManager.Data.musicEnabled);
+            hudUI?.SetScreenShakeEnabled(saveManager.Data.screenShakeEnabled);
+        }
+
+        private void HandleResetProgress()
+        {
+            saveManager.ResetAllProgress();
+            ResolveEquippedAssets();
+            ApplySkinAndThemeLive(activeSkin, activeTheme);
+            ApplyAudioAndFeedbackSettings();
+            ShowMainMenu();
+            shopUI?.Refresh();
+            roomDecorUI?.Refresh();
+        }
+
+        private void HandleRoomCompleted(string roomId, int goldReward, string bonusThemeId)
+        {
+            mainMenuUI?.Refresh(saveManager);
+            if (shopUI != null && shopUI.IsVisible) shopUI.Refresh();
         }
 
         private void ResolveEquippedAssets()
@@ -307,6 +361,8 @@ namespace JellyBlockBlast.Gameplay
             gameOverUI?.Hide();
             levelResultUI?.Hide();
             shopUI?.Hide();
+            roomDecorUI?.Hide();
+            settingsUI?.Hide();
 
             if (gameplayRoot != null) gameplayRoot.SetActive(false);
             mainMenuUI?.Refresh(saveManager);
@@ -333,18 +389,43 @@ namespace JellyBlockBlast.Gameplay
             _inMainMenu = false;
             mainMenuUI?.Hide();
             shopUI?.Hide();
+            roomDecorUI?.Hide();
+            settingsUI?.Hide();
             if (gameplayRoot != null) gameplayRoot.SetActive(true);
             layoutController?.ForceRebuildLayout();
         }
 
         public void OpenShop()
         {
+            audioManager?.PlayBoosterClick();
             boosterManager?.CancelTargeting();
             dragController?.SetEnabled(false);
+            roomDecorUI?.Hide();
+            settingsUI?.Hide();
             shopUI?.Show(ShopUI.ShopTab.Skins);
         }
 
-        private void HandleShopClosed()
+        public void OpenRoomDecor()
+        {
+            audioManager?.PlayBoosterClick();
+            boosterManager?.CancelTargeting();
+            dragController?.SetEnabled(false);
+            shopUI?.Hide();
+            settingsUI?.Hide();
+            roomDecorUI?.Show(0);
+        }
+
+        public void OpenSettings()
+        {
+            audioManager?.PlayBoosterClick();
+            boosterManager?.CancelTargeting();
+            dragController?.SetEnabled(false);
+            shopUI?.Hide();
+            roomDecorUI?.Hide();
+            settingsUI?.Show();
+        }
+
+        private void HandleModalOverlayClosed()
         {
             if (!_inMainMenu && !_isGameOver)
             {
@@ -360,6 +441,7 @@ namespace JellyBlockBlast.Gameplay
             bool ok = saveManager.TryPurchaseSkin(skin.skinId, skin.price);
             if (ok)
             {
+                audioManager?.PlayPurchaseOrDecorPop();
                 ApplySkinAndThemeLive(skin, activeTheme);
             }
             return ok;
@@ -371,9 +453,15 @@ namespace JellyBlockBlast.Gameplay
             bool ok = saveManager.TryPurchaseTheme(theme.themeId, theme.price);
             if (ok)
             {
+                audioManager?.PlayPurchaseOrDecorPop();
                 ApplySkinAndThemeLive(activeSkin, theme);
             }
             return ok;
+        }
+
+        private void HandlePiecePickedUp()
+        {
+            audioManager?.PlayPickup();
         }
 
         public void RestartGame()
@@ -430,6 +518,7 @@ namespace JellyBlockBlast.Gameplay
 
             // 1. Place piece on the 8x8 board
             gridManager.PlacePiece(piece, originCol, originRow, _placedCellsBuffer);
+            audioManager?.PlayPlace();
 
             if (sourceType == DragSourceType.TraySlot)
             {
@@ -512,6 +601,11 @@ namespace JellyBlockBlast.Gameplay
         {
             int linesCleared = clearResult.LinesCleared;
             CellClearSummary summary = clearResult.ClearSummary;
+
+            if (linesCleared > 0) audioManager?.PlayLineClear(Mathf.Max(1, newCombo));
+            if (summary.IceBroken > 0) audioManager?.PlayIceCrack(broken: true);
+            else if (summary.IceCracked > 0) audioManager?.PlayIceCrack(broken: false);
+            if (summary.GemsCollected > 0) audioManager?.PlayGemCollect();
 
             if (_currentMode == GameMode.Level && summary.GemsCollected > 0)
             {
@@ -601,10 +695,12 @@ namespace JellyBlockBlast.Gameplay
                 Vector3 pos = gridManager.GetCellWorldPosition(ev.Cell.x, ev.Cell.y);
                 if (ev.Type == SpecialBlockType.Bomb)
                 {
+                    audioManager?.PlayBombBoom();
                     hudUI.ShowPopupAtWorld("BOMB BOOM!", activeSkin.bombGlowColor, pos, fontSize: 52, yOffset: 30f);
                 }
                 else if (ev.Type == SpecialBlockType.Lightning)
                 {
+                    audioManager?.PlayLightningZap();
                     hudUI.ShowPopupAtWorld("LIGHTNING ZAP!", activeSkin.lightningGlowColor, pos, fontSize: 52, yOffset: 30f);
                 }
             }
@@ -665,6 +761,11 @@ namespace JellyBlockBlast.Gameplay
 
             Vector3 centerWorld = gridManager.GetCellWorldPosition(col, row);
             ClearResolutionResult smashRes = specialBlockResolver.ResolveHammerSmash(gridManager, col, row);
+
+            audioManager?.PlayBombBoom();
+            if (smashRes.ClearSummary.IceBroken > 0) audioManager?.PlayIceCrack(broken: true);
+            else if (smashRes.ClearSummary.IceCracked > 0) audioManager?.PlayIceCrack(broken: false);
+            if (smashRes.ClearSummary.GemsCollected > 0) audioManager?.PlayGemCollect();
 
             hudUI.ShowPopupAtWorld("HAMMER SMASH!", new Color(1.0f, 0.62f, 0.24f, 1f), centerWorld, fontSize: 54, yOffset: 54f);
             hudUI.SpawnBurstAtWorld(centerWorld, new Color(1.0f, 0.78f, 0.30f, 1f), 20);
@@ -784,6 +885,7 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelVictory()
         {
             _isGameOver = true;
+            audioManager?.PlayLevelWin();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
 
@@ -807,6 +909,7 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelFailure(string reason)
         {
             _isGameOver = true;
+            audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
 
@@ -841,6 +944,7 @@ namespace JellyBlockBlast.Gameplay
             }
 
             _isGameOver = true;
+            audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
             gameOverUI.Show(_score, saveManager.Data.highScore, _goldEarnedThisRun, _beatBestThisRun);

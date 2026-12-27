@@ -19,9 +19,10 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Image[] comboGracePips;
         [SerializeField] private Button restartButton;
 
-        [Header("Phase 2: Navigation, Objective & Boosters")]
+        [Header("Phase 2 & 3: Navigation, Objective & Boosters")]
         [SerializeField] private Button homeButton;
         [SerializeField] private Button shopButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private GameObject objectiveBannerObj;
         [SerializeField] private Text objectiveBannerText;
         [SerializeField] private Button rotateButton;
@@ -53,6 +54,7 @@ namespace JellyBlockBlast.UI
         private float _shakeDuration;
         private float _shakeIntensity;
         private bool _isShaking;
+        private bool _screenShakeEnabled = true;
 
         private float _displayedScore;
         private int _targetScore;
@@ -117,6 +119,21 @@ namespace JellyBlockBlast.UI
             cancelTargetingButton = cancelBtn;
         }
 
+        public void SetSettingsButton(Button settingsBtn)
+        {
+            settingsButton = settingsBtn;
+        }
+
+        public void SetScreenShakeEnabled(bool enabled)
+        {
+            _screenShakeEnabled = enabled;
+            if (!enabled && _isShaking && _shakeTarget != null)
+            {
+                _shakeTarget.anchoredPosition = _shakeBasePos;
+                _isShaking = false;
+            }
+        }
+
         public void Initialize(
             BoardThemeSO theme,
             RectTransform boardShakeTarget,
@@ -126,7 +143,8 @@ namespace JellyBlockBlast.UI
             Action onRotateClicked = null,
             Action onRefreshClicked = null,
             Action onHammerClicked = null,
-            Action onCancelTargeting = null)
+            Action onCancelTargeting = null,
+            Action onSettingsClicked = null)
         {
             _theme = theme;
             _shakeTarget = boardShakeTarget;
@@ -134,6 +152,7 @@ namespace JellyBlockBlast.UI
             BindButton(restartButton, onRestartClicked);
             BindButton(homeButton, onHomeClicked);
             BindButton(shopButton, onShopClicked);
+            BindButton(settingsButton, onSettingsClicked);
             BindButton(rotateButton, onRotateClicked);
             BindButton(refreshButton, onRefreshClicked);
             BindButton(hammerButton, onHammerClicked);
@@ -412,7 +431,7 @@ namespace JellyBlockBlast.UI
 
         public void TriggerBoardShake(float intensity, float duration = 0.16f)
         {
-            if (_shakeTarget == null)
+            if (!_screenShakeEnabled || _shakeTarget == null)
             {
                 return;
             }

@@ -41,6 +41,7 @@ namespace JellyBlockBlast.Core
 
         public event Action<BlockPieceInstance, int, int, DragSourceType, int> OnPieceDroppedOnBoard;
         public event Action<int> OnTrayPieceDroppedOnHold;
+        public event Action OnPiecePickedUp;
         public Func<DragSourceType, int, bool> OnSlotTapIntercept;
 
         public void SetReferences(RectTransform dragLayer, PiecePreviewView pieceView, Camera cam)
@@ -105,6 +106,7 @@ namespace JellyBlockBlast.Core
             }
 
             _isDragging = true;
+            OnPiecePickedUp?.Invoke();
             _activePointerId = eventData.pointerId;
             _sourceType = sourceType;
             _sourceSlotIndex = slotIndex;

@@ -21,6 +21,12 @@ namespace JellyBlockBlast.UI
         [SerializeField] private RectTransform trayContainer;
         [SerializeField] private RectTransform[] traySlotRects = new RectTransform[3];
 
+        [Header("Modal Overlays (Safe-Area Responsive)")]
+        [SerializeField] private RoomDecorUI roomDecorUI;
+        [SerializeField] private SettingsUI settingsUI;
+        [SerializeField] private RectTransform shopCardRect;
+        [SerializeField] private RectTransform menuCardRect;
+
         private int _lastScreenWidth = -1;
         private int _lastScreenHeight = -1;
         private Rect _lastSafeArea;
@@ -45,6 +51,14 @@ namespace JellyBlockBlast.UI
             holdContainer = hold;
             trayContainer = tray;
             traySlotRects = traySlots;
+        }
+
+        public void SetModalReferences(RoomDecorUI decor, SettingsUI settings, RectTransform shopCard, RectTransform menuCard)
+        {
+            roomDecorUI = decor;
+            settingsUI = settings;
+            shopCardRect = shopCard;
+            menuCardRect = menuCard;
         }
 
         public void Initialize()
@@ -129,8 +143,30 @@ namespace JellyBlockBlast.UI
             }
 
             LayoutTraySlotsInsideTray();
+            ApplyModalResponsiveSizing(w, h);
             Canvas.ForceUpdateCanvases();
             OnLayoutUpdated?.Invoke();
+        }
+
+        private void ApplyModalResponsiveSizing(float w, float h)
+        {
+            Vector2 safeSize = new Vector2(w, h);
+            roomDecorUI?.ApplyResponsiveLayout(IsLandscape, safeSize);
+            settingsUI?.ApplyResponsiveLayout(safeSize);
+
+            if (shopCardRect != null)
+            {
+                float sw = Mathf.Clamp(w - 40f, 520f, 700f);
+                float sh = Mathf.Clamp(h - 48f, 620f, 720f);
+                shopCardRect.sizeDelta = new Vector2(sw, sh);
+            }
+
+            if (menuCardRect != null)
+            {
+                float mw = Mathf.Clamp(w - 44f, 500f, 660f);
+                float mh = Mathf.Clamp(h - 48f, 620f, 740f);
+                menuCardRect.sizeDelta = new Vector2(mw, mh);
+            }
         }
 
         private void ApplyPortraitOrSquareLayout(float w, float h)

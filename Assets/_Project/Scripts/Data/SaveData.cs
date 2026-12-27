@@ -19,5 +19,15 @@ namespace JellyBlockBlast.Data
         // Phase 2: 2-Tab Shop Unlocks
         public List<string> unlockedSkinIds = new List<string>();
         public List<string> unlockedThemeIds = new List<string>();
+
+        // Phase 3: Room Decor Meta
+        public int spentStars;
+        public List<string> unlockedRoomItemIds = new List<string>();
+        public List<string> completedRoomIds = new List<string>();
+
+        // Phase 3: Persistent Audio & Feedback Settings
+        public bool sfxEnabled = true;
+        public bool musicEnabled = true;
+        public bool screenShakeEnabled = true;
     }
 }

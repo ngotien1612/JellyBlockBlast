@@ -10,6 +10,8 @@ namespace JellyBlockBlast.Data
         public string displayName = "Twilight Jelly";
         public string subtitle = "Deep indigo twilight glow";
         public int price = 0;
+        public bool isRoomBonusReward = false;
+        public string unlockRequirementLabel = "";
 
         [Header("Background")]
         public Color backgroundTopColor = Color.white;

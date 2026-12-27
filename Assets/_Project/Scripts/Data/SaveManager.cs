@@ -12,10 +12,13 @@ namespace JellyBlockBlast.Data
 
         public SaveData Data { get; private set; } = new SaveData();
 
+        public int AvailableStars => Mathf.Max(0, Data.totalStars - Data.spentStars);
+
         public event Action<int> OnGoldChanged;
         public event Action<int> OnHighScoreChanged;
         public event Action<int> OnStarsChanged;
         public event Action OnInventoryChanged;
+        public event Action OnSettingsChanged;
 
         private string SaveFilePath => Path.Combine(Application.persistentDataPath, SaveFileName);
 
@@ -63,41 +66,21 @@ namespace JellyBlockBlast.Data
                 Data.equippedThemeId = "default_theme";
             }
 
-            if (Data.highestUnlockedLevel < 1)
-            {
-                Data.highestUnlockedLevel = 1;
-            }
-            if (Data.highestUnlockedLevel > TotalLevelCount)
-            {
-                Data.highestUnlockedLevel = TotalLevelCount;
-            }
+            if (Data.highestUnlockedLevel < 1) Data.highestUnlockedLevel = 1;
+            if (Data.highestUnlockedLevel > TotalLevelCount) Data.highestUnlockedLevel = TotalLevelCount;
 
-            if (Data.levelStars == null)
-            {
-                Data.levelStars = new List<int>(TotalLevelCount);
-            }
-            while (Data.levelStars.Count < TotalLevelCount)
-            {
-                Data.levelStars.Add(0);
-            }
+            if (Data.levelStars == null) Data.levelStars = new List<int>(TotalLevelCount);
+            while (Data.levelStars.Count < TotalLevelCount) Data.levelStars.Add(0);
 
-            if (Data.unlockedSkinIds == null)
-            {
-                Data.unlockedSkinIds = new List<string>();
-            }
-            if (!Data.unlockedSkinIds.Contains("jelly_classic"))
-            {
-                Data.unlockedSkinIds.Add("jelly_classic");
-            }
+            if (Data.unlockedSkinIds == null) Data.unlockedSkinIds = new List<string>();
+            if (!Data.unlockedSkinIds.Contains("jelly_classic")) Data.unlockedSkinIds.Add("jelly_classic");
 
-            if (Data.unlockedThemeIds == null)
-            {
-                Data.unlockedThemeIds = new List<string>();
-            }
-            if (!Data.unlockedThemeIds.Contains("default_theme"))
-            {
-                Data.unlockedThemeIds.Add("default_theme");
-            }
+            if (Data.unlockedThemeIds == null) Data.unlockedThemeIds = new List<string>();
+            if (!Data.unlockedThemeIds.Contains("default_theme")) Data.unlockedThemeIds.Add("default_theme");
+
+            if (Data.unlockedRoomItemIds == null) Data.unlockedRoomItemIds = new List<string>();
+            if (Data.completedRoomIds == null) Data.completedRoomIds = new List<string>();
+            if (Data.spentStars < 0) Data.spentStars = 0;
 
             RecalculateTotalStars();
         }
@@ -133,11 +116,7 @@ namespace JellyBlockBlast.Data
 
         public void AddGold(int amount)
         {
-            if (amount <= 0)
-            {
-                return;
-            }
-
+            if (amount <= 0) return;
             Data.gold += amount;
             Save();
             OnGoldChanged?.Invoke(Data.gold);
@@ -145,16 +124,8 @@ namespace JellyBlockBlast.Data
 
         public bool TrySpendGold(int amount)
         {
-            if (amount <= 0)
-            {
-                return true;
-            }
-
-            if (Data.gold < amount)
-            {
-                return false;
-            }
-
+            if (amount <= 0) return true;
+            if (Data.gold < amount) return false;
             Data.gold -= amount;
             Save();
             OnGoldChanged?.Invoke(Data.gold);
@@ -163,11 +134,7 @@ namespace JellyBlockBlast.Data
 
         public bool TryUpdateHighScore(int score)
         {
-            if (score <= Data.highScore)
-            {
-                return false;
-            }
-
+            if (score <= Data.highScore) return false;
             Data.highScore = score;
             Save();
             OnHighScoreChanged?.Invoke(Data.highScore);
@@ -177,10 +144,7 @@ namespace JellyBlockBlast.Data
         public int GetLevelStars(int levelNumber)
         {
             int idx = levelNumber - 1;
-            if (idx < 0 || idx >= Data.levelStars.Count)
-            {
-                return 0;
-            }
+            if (idx < 0 || idx >= Data.levelStars.Count) return 0;
             return Data.levelStars[idx];
         }
 
@@ -192,11 +156,7 @@ namespace JellyBlockBlast.Data
 
             if (idx >= 0)
             {
-                while (Data.levelStars.Count <= idx)
-                {
-                    Data.levelStars.Add(0);
-                }
-
+                while (Data.levelStars.Count <= idx) Data.levelStars.Add(0);
                 prevStars = Data.levelStars[idx];
                 if (clampedStars > prevStars)
                 {
@@ -219,9 +179,67 @@ namespace JellyBlockBlast.Data
 
             Save();
             OnGoldChanged?.Invoke(Data.gold);
-            OnStarsChanged?.Invoke(Data.totalStars);
+            OnStarsChanged?.Invoke(AvailableStars);
             return newlyEarnedStars;
         }
+
+        // --- Room Decor Persistence ---
+
+        public bool IsRoomItemUnlocked(string itemId)
+        {
+            return !string.IsNullOrEmpty(itemId) && Data.unlockedRoomItemIds.Contains(itemId);
+        }
+
+        public bool IsRoomCompleted(string roomId)
+        {
+            return !string.IsNullOrEmpty(roomId) && Data.completedRoomIds.Contains(roomId);
+        }
+
+        public bool TryUnlockRoomItem(string itemId, int starCost)
+        {
+            if (string.IsNullOrEmpty(itemId) || IsRoomItemUnlocked(itemId))
+            {
+                return false;
+            }
+
+            if (AvailableStars < starCost)
+            {
+                return false;
+            }
+
+            Data.spentStars += Mathf.Max(0, starCost);
+            Data.unlockedRoomItemIds.Add(itemId);
+            Save();
+            OnStarsChanged?.Invoke(AvailableStars);
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryCompleteRoom(string roomId, int goldReward, string bonusThemeId)
+        {
+            if (string.IsNullOrEmpty(roomId) || IsRoomCompleted(roomId))
+            {
+                return false;
+            }
+
+            Data.completedRoomIds.Add(roomId);
+            if (goldReward > 0)
+            {
+                Data.gold += goldReward;
+            }
+
+            if (!string.IsNullOrEmpty(bonusThemeId) && !Data.unlockedThemeIds.Contains(bonusThemeId))
+            {
+                Data.unlockedThemeIds.Add(bonusThemeId);
+            }
+
+            Save();
+            OnGoldChanged?.Invoke(Data.gold);
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        // --- Shop Persistence ---
 
         public bool IsSkinUnlocked(string skinId)
         {
@@ -235,22 +253,14 @@ namespace JellyBlockBlast.Data
 
         public bool TryPurchaseSkin(string skinId, int price)
         {
-            if (string.IsNullOrEmpty(skinId))
-            {
-                return false;
-            }
-
+            if (string.IsNullOrEmpty(skinId)) return false;
             if (IsSkinUnlocked(skinId))
             {
                 SetEquippedSkin(skinId);
                 return true;
             }
 
-            if (!TrySpendGold(price))
-            {
-                return false;
-            }
-
+            if (!TrySpendGold(price)) return false;
             Data.unlockedSkinIds.Add(skinId);
             Data.equippedSkinId = skinId;
             Save();
@@ -260,22 +270,15 @@ namespace JellyBlockBlast.Data
 
         public bool TryPurchaseTheme(string themeId, int price)
         {
-            if (string.IsNullOrEmpty(themeId))
-            {
-                return false;
-            }
-
+            if (string.IsNullOrEmpty(themeId)) return false;
             if (IsThemeUnlocked(themeId))
             {
                 SetEquippedTheme(themeId);
                 return true;
             }
 
-            if (!TrySpendGold(price))
-            {
-                return false;
-            }
-
+            if (price < 0) return false; // Room-bonus exclusive theme
+            if (!TrySpendGold(price)) return false;
             Data.unlockedThemeIds.Add(themeId);
             Data.equippedThemeId = themeId;
             Save();
@@ -285,11 +288,7 @@ namespace JellyBlockBlast.Data
 
         public void SetEquippedSkin(string skinId)
         {
-            if (string.IsNullOrEmpty(skinId) || !IsSkinUnlocked(skinId))
-            {
-                return;
-            }
-
+            if (string.IsNullOrEmpty(skinId) || !IsSkinUnlocked(skinId)) return;
             Data.equippedSkinId = skinId;
             Save();
             OnInventoryChanged?.Invoke();
@@ -297,14 +296,55 @@ namespace JellyBlockBlast.Data
 
         public void SetEquippedTheme(string themeId)
         {
-            if (string.IsNullOrEmpty(themeId) || !IsThemeUnlocked(themeId))
-            {
-                return;
-            }
-
+            if (string.IsNullOrEmpty(themeId) || !IsThemeUnlocked(themeId)) return;
             Data.equippedThemeId = themeId;
             Save();
             OnInventoryChanged?.Invoke();
+        }
+
+        // --- Settings Persistence ---
+
+        public void SetSfxEnabled(bool enabled)
+        {
+            Data.sfxEnabled = enabled;
+            Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public void SetMusicEnabled(bool enabled)
+        {
+            Data.musicEnabled = enabled;
+            Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public void SetScreenShakeEnabled(bool enabled)
+        {
+            Data.screenShakeEnabled = enabled;
+            Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public void ResetAllProgress()
+        {
+            bool keepSfx = Data.sfxEnabled;
+            bool keepMusic = Data.musicEnabled;
+            bool keepShake = Data.screenShakeEnabled;
+
+            Data = new SaveData
+            {
+                sfxEnabled = keepSfx,
+                musicEnabled = keepMusic,
+                screenShakeEnabled = keepShake
+            };
+            NormalizeData();
+            Save();
+
+            OnGoldChanged?.Invoke(Data.gold);
+            OnHighScoreChanged?.Invoke(Data.highScore);
+            OnStarsChanged?.Invoke(AvailableStars);
+            OnInventoryChanged?.Invoke();
+            OnSettingsChanged?.Invoke();
         }
     }
 }

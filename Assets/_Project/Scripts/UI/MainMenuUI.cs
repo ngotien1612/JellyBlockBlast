@@ -20,7 +20,10 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Text levelModeButtonLabel;
         [SerializeField] private Button selectLevelButton;
         [SerializeField] private Button endlessModeButton;
+        [SerializeField] private Button decorRoomButton;
+        [SerializeField] private GameObject decorRoomBadge;
         [SerializeField] private Button shopButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button closeLevelSelectButton;
 
         [Header("Level Select Grid (20 Buttons)")]
@@ -31,7 +34,9 @@ namespace JellyBlockBlast.UI
 
         private Action<int> _onPlayLevel;
         private Action _onPlayEndless;
+        private Action _onOpenDecorRoom;
         private Action _onOpenShop;
+        private Action _onOpenSettings;
         private int _highestUnlocked = 1;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
@@ -72,11 +77,25 @@ namespace JellyBlockBlast.UI
             levelStarTexts = lvlStarTxts;
         }
 
-        public void Initialize(Action<int> onPlayLevel, Action onPlayEndless, Action onOpenShop)
+        public void SetPhase3References(Button decorBtn, GameObject decorBadge, Button settingsBtn)
+        {
+            decorRoomButton = decorBtn;
+            decorRoomBadge = decorBadge;
+            settingsButton = settingsBtn;
+        }
+
+        public void Initialize(
+            Action<int> onPlayLevel,
+            Action onPlayEndless,
+            Action onOpenShop,
+            Action onOpenDecorRoom = null,
+            Action onOpenSettings = null)
         {
             _onPlayLevel = onPlayLevel;
             _onPlayEndless = onPlayEndless;
             _onOpenShop = onOpenShop;
+            _onOpenDecorRoom = onOpenDecorRoom;
+            _onOpenSettings = onOpenSettings;
 
             if (levelModeButton != null)
             {
@@ -93,10 +112,20 @@ namespace JellyBlockBlast.UI
                 endlessModeButton.onClick.RemoveAllListeners();
                 endlessModeButton.onClick.AddListener(() => _onPlayEndless?.Invoke());
             }
+            if (decorRoomButton != null)
+            {
+                decorRoomButton.onClick.RemoveAllListeners();
+                decorRoomButton.onClick.AddListener(() => _onOpenDecorRoom?.Invoke());
+            }
             if (shopButton != null)
             {
                 shopButton.onClick.RemoveAllListeners();
                 shopButton.onClick.AddListener(() => _onOpenShop?.Invoke());
+            }
+            if (settingsButton != null)
+            {
+                settingsButton.onClick.RemoveAllListeners();
+                settingsButton.onClick.AddListener(() => _onOpenSettings?.Invoke());
             }
             if (closeLevelSelectButton != null)
             {
@@ -174,7 +203,11 @@ namespace JellyBlockBlast.UI
             }
             if (starsText != null)
             {
-                starsText.text = $"★ {data.totalStars}";
+                starsText.text = $"★ {saveManager.AvailableStars}";
+            }
+            if (decorRoomBadge != null)
+            {
+                decorRoomBadge.SetActive(RoomCatalog.HasAnyAffordableItem(saveManager));
             }
             if (levelModeButtonLabel != null)
             {
