@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a794f56b268e0fc46a611d5c54e59b3a, type: 3}
+  m_Name: DefaultTheme
+  m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.Data.BoardThemeSO
+  themeId: default_theme
+  displayName: Twilight Jelly
+  backgroundTopColor: {r: 1, g: 1, b: 1, a: 1}
+  backgroundBottomColor: {r: 0.08, g: 0.09, b: 0.21, a: 1}
+  boardFrameColor: {r: 0.18, g: 0.22, b: 0.41, a: 1}
+  boardInnerColor: {r: 0.1, g: 0.13, b: 0.27, a: 1}
+  emptyCellColor: {r: 0.18, g: 0.22, b: 0.4, a: 1}
+  emptyCellBorderColor: {r: 0.28, g: 0.33, b: 0.56, a: 0.9}
+  lineClearHighlightColor: {r: 1, g: 0.9, b: 0.38, a: 0.46}
+  hudCardColor: {r: 0.18, g: 0.22, b: 0.42, a: 0.96}
+  trayPanelColor: {r: 0.14, g: 0.17, b: 0.33, a: 0.94}
+  holdSlotColor: {r: 0.19, g: 0.23, b: 0.44, a: 0.96}
+  holdSlotHighlightColor: {r: 0.28, g: 0.8, b: 0.98, a: 1}
+  goldTextColor: {r: 1, g: 0.84, b: 0.24, a: 1}
+  accentTextColor: {r: 0.55, g: 0.86, b: 1, a: 1}
+  roundedPanelSprite: {fileID: 21300000, guid: 9cd1132ed483d3640be38fbf7a5cc74b, type: 3}
+  emptyCellSprite: {fileID: 21300000, guid: ac5821badecee504a818cd8ef0048171, type: 3}
+  circleParticleSprite: {fileID: 21300000, guid: d90dfe0db829a5647ba2a791da1ab1b7, type: 3}

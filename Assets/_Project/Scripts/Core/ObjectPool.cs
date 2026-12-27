@@ -1,0 +1,462 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using JellyBlockBlast.Data;
+
+namespace JellyBlockBlast.Core
+{
+    /// <summary>
+    /// Zero-GC generic component pool for UI cells, piece blocks, floating texts, and burst particles.
+    /// </summary>
+    public sealed class ObjectPool<T> where T : Component
+    {
+        private readonly Func<T> _factory;
+        private readonly Transform _poolRoot;
+        private readonly Stack<T> _inactive;
+        private readonly Action<T> _onGet;
+        private readonly Action<T> _onRelease;
+
+        public int InactiveCount => _inactive.Count;
+
+        public ObjectPool(
+            Func<T> factory,
+            Transform poolRoot,
+            int initialCapacity,
+            Action<T> onGet = null,
+            Action<T> onRelease = null)
+        {
+            _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+            _poolRoot = poolRoot;
+            _onGet = onGet;
+            _onRelease = onRelease;
+            _inactive = new Stack<T>(Mathf.Max(4, initialCapacity));
+
+            Prewarm(initialCapacity);
+        }
+
+        public void Prewarm(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                T instance = _factory();
+                if (instance == null)
+                {
+                    continue;
+                }
+
+                if (_poolRoot != null)
+                {
+                    instance.transform.SetParent(_poolRoot, false);
+                }
+
+                instance.gameObject.SetActive(false);
+                _inactive.Push(instance);
+            }
+        }
+
+        public T Get(Transform parent = null)
+        {
+            T instance = _inactive.Count > 0 ? _inactive.Pop() : _factory();
+            if (parent != null && instance.transform.parent != parent)
+            {
+                instance.transform.SetParent(parent, false);
+            }
+
+            instance.gameObject.SetActive(true);
+            _onGet?.Invoke(instance);
+            return instance;
+        }
+
+        public void Release(T instance)
+        {
+            if (instance == null)
+            {
+                return;
+            }
+
+            _onRelease?.Invoke(instance);
+            instance.gameObject.SetActive(false);
+            if (_poolRoot != null && instance.transform.parent != _poolRoot)
+            {
+                instance.transform.SetParent(_poolRoot, false);
+            }
+
+            _inactive.Push(instance);
+        }
+    }
+
+    /// <summary>
+    /// Pooled visual representing a single jelly block cell on the 8x8 board (including special block overlay).
+    /// </summary>
+    public class BlockCellVisual : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image BodyImage;
+        public Image BadgeImage;
+        public Image SpecialIconImage;
+
+        private bool _isAnimating;
+        private bool _isClearing;
+        private float _elapsed;
+        private float _duration;
+        private float _squashX;
+        private float _squashY;
+        private float _popScale;
+        private Color _baseColor;
+        private Action<BlockCellVisual> _onClearFinished;
+
+        public bool IsAnimating => _isAnimating;
+
+        public void CancelAnimation()
+        {
+            _isAnimating = false;
+            _isClearing = false;
+            _onClearFinished = null;
+            if (RectTransform != null)
+            {
+                RectTransform.localScale = Vector3.one;
+            }
+        }
+
+        public void Configure(
+            BlockSkinSO skin,
+            Color color,
+            SpecialBlockType specialType,
+            Vector2 anchoredPos,
+            float size)
+        {
+            _isAnimating = false;
+            _isClearing = false;
+            _onClearFinished = null;
+            _baseColor = color;
+
+            RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            RectTransform.anchoredPosition = anchoredPos;
+            RectTransform.sizeDelta = new Vector2(size, size);
+            RectTransform.localScale = Vector3.one;
+
+            BodyImage.sprite = skin != null ? skin.cellSprite : null;
+            BodyImage.color = color;
+
+            ApplySpecialVisual(skin, specialType);
+        }
+
+        public void SetLayout(Vector2 anchoredPos, float size)
+        {
+            RectTransform.anchoredPosition = anchoredPos;
+            RectTransform.sizeDelta = new Vector2(size, size);
+        }
+
+        public void ApplySpecialVisual(BlockSkinSO skin, SpecialBlockType specialType)
+        {
+            if (BadgeImage == null || SpecialIconImage == null)
+            {
+                return;
+            }
+
+            if (specialType == SpecialBlockType.None)
+            {
+                BadgeImage.gameObject.SetActive(false);
+                SpecialIconImage.gameObject.SetActive(false);
+                return;
+            }
+
+            BadgeImage.gameObject.SetActive(true);
+            SpecialIconImage.gameObject.SetActive(true);
+
+            if (specialType == SpecialBlockType.Bomb)
+            {
+                BadgeImage.color = skin != null ? skin.bombBadgeColor : new Color(0.15f, 0.1f, 0.2f, 0.9f);
+                SpecialIconImage.sprite = skin != null ? skin.bombIconSprite : null;
+                SpecialIconImage.color = skin != null ? skin.bombGlowColor : new Color(1f, 0.45f, 0.2f, 1f);
+            }
+            else if (specialType == SpecialBlockType.Lightning)
+            {
+                BadgeImage.color = skin != null ? skin.lightningBadgeColor : new Color(0.1f, 0.18f, 0.35f, 0.9f);
+                SpecialIconImage.sprite = skin != null ? skin.lightningIconSprite : null;
+                SpecialIconImage.color = skin != null ? skin.lightningGlowColor : new Color(0.45f, 0.95f, 1f, 1f);
+            }
+        }
+
+        public void PlayPlaceBounce(BlockSkinSO skin)
+        {
+            _isAnimating = true;
+            _isClearing = false;
+            _elapsed = 0f;
+            _duration = skin != null ? skin.placeBounceDuration : 0.22f;
+            _squashX = skin != null ? skin.placeSquashX : 1.18f;
+            _squashY = skin != null ? skin.placeSquashY : 0.84f;
+            RectTransform.localScale = new Vector3(_squashX, _squashY, 1f);
+        }
+
+        public void PlayClearPop(BlockSkinSO skin, Action<BlockCellVisual> onFinished)
+        {
+            _isAnimating = true;
+            _isClearing = true;
+            _elapsed = 0f;
+            _duration = skin != null ? skin.clearDuration : 0.20f;
+            _popScale = skin != null ? skin.clearPopScale : 1.24f;
+            _onClearFinished = onFinished;
+        }
+
+        /// <summary>
+        /// Steps active jelly animation; returns true when finished.
+        /// Driven centrally by GridManager only for active animated visuals.
+        /// </summary>
+        public bool TickAnimation(float dt)
+        {
+            if (!_isAnimating)
+            {
+                return true;
+            }
+
+            _elapsed += dt;
+            float t = _duration > 0.001f ? Mathf.Clamp01(_elapsed / _duration) : 1f;
+
+            if (!_isClearing)
+            {
+                // Elastic jelly squash-and-stretch settling cleanly to (1, 1, 1)
+                float damp = Mathf.Exp(-5.5f * t) * Mathf.Cos(t * Mathf.PI * 2.5f);
+                float sx = 1f + (_squashX - 1f) * damp;
+                float sy = 1f + (_squashY - 1f) * damp;
+                RectTransform.localScale = new Vector3(sx, sy, 1f);
+
+                if (t >= 1f)
+                {
+                    RectTransform.localScale = Vector3.one;
+                    _isAnimating = false;
+                    return true;
+                }
+                return false;
+            }
+            else
+            {
+                // Quick pop-out then shrink to zero
+                float scale;
+                if (t < 0.35f)
+                {
+                    float p = t / 0.35f;
+                    scale = Mathf.Lerp(1f, _popScale, p);
+                }
+                else
+                {
+                    float p = (t - 0.35f) / 0.65f;
+                    scale = Mathf.Lerp(_popScale, 0f, p * p);
+                }
+
+                RectTransform.localScale = new Vector3(scale, scale, 1f);
+                Color c = _baseColor;
+                c.a = Mathf.Lerp(1f, 0f, Mathf.Max(0f, (t - 0.25f) / 0.75f));
+                BodyImage.color = c;
+
+                if (t >= 1f)
+                {
+                    _isAnimating = false;
+                    _isClearing = false;
+                    Action<BlockCellVisual> cb = _onClearFinished;
+                    _onClearFinished = null;
+                    cb?.Invoke(this);
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        public static BlockCellVisual CreateInstance(Transform parent, Sprite defaultBadgeSprite)
+        {
+            var go = new GameObject("BlockCellVisual", typeof(RectTransform), typeof(Image), typeof(BlockCellVisual));
+            go.transform.SetParent(parent, false);
+
+            var visual = go.GetComponent<BlockCellVisual>();
+            visual.RectTransform = go.GetComponent<RectTransform>();
+            visual.BodyImage = go.GetComponent<Image>();
+            visual.BodyImage.raycastTarget = false;
+
+            // Special block center badge
+            var badgeGo = new GameObject("SpecialBadge", typeof(RectTransform), typeof(Image));
+            badgeGo.transform.SetParent(go.transform, false);
+            var badgeRect = badgeGo.GetComponent<RectTransform>();
+            badgeRect.anchorMin = new Vector2(0.16f, 0.16f);
+            badgeRect.anchorMax = new Vector2(0.84f, 0.84f);
+            badgeRect.offsetMin = Vector2.zero;
+            badgeRect.offsetMax = Vector2.zero;
+            visual.BadgeImage = badgeGo.GetComponent<Image>();
+            visual.BadgeImage.sprite = defaultBadgeSprite;
+            visual.BadgeImage.raycastTarget = false;
+            badgeGo.SetActive(false);
+
+            // Special block crisp icon
+            var iconGo = new GameObject("SpecialIcon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(go.transform, false);
+            var iconRect = iconGo.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.20f, 0.20f);
+            iconRect.anchorMax = new Vector2(0.80f, 0.80f);
+            iconRect.offsetMin = Vector2.zero;
+            iconRect.offsetMax = Vector2.zero;
+            visual.SpecialIconImage = iconGo.GetComponent<Image>();
+            visual.SpecialIconImage.preserveAspect = true;
+            visual.SpecialIconImage.raycastTarget = false;
+            iconGo.SetActive(false);
+
+            return visual;
+        }
+    }
+
+    /// <summary>
+    /// Pooled floating popup text for combo multipliers, score gains, and special block announcements.
+    /// </summary>
+    public class FloatingPopupView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Text Label;
+        public Outline Outline;
+
+        private float _elapsed;
+        private float _duration;
+        private Vector2 _startPos;
+        private float _riseDistance;
+        private Color _baseColor;
+        private float _targetScale;
+
+        public void Show(string message, Color color, Vector2 startPos, int fontSize = 44, float duration = 0.85f, float rise = 95f)
+        {
+            RectTransform.anchoredPosition = startPos;
+            RectTransform.localScale = Vector3.one * 0.5f;
+            Label.text = message;
+            Label.fontSize = fontSize;
+            Label.color = color;
+
+            _baseColor = color;
+            _startPos = startPos;
+            _duration = duration;
+            _riseDistance = rise;
+            _elapsed = 0f;
+            _targetScale = 1f;
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = _duration > 0.001f ? Mathf.Clamp01(_elapsed / _duration) : 1f;
+
+            float easeOut = 1f - Mathf.Pow(1f - t, 3f);
+            RectTransform.anchoredPosition = _startPos + new Vector2(0f, _riseDistance * easeOut);
+
+            float scale = t < 0.2f
+                ? Mathf.Lerp(0.55f, _targetScale * 1.15f, t / 0.2f)
+                : Mathf.Lerp(_targetScale * 1.15f, _targetScale, Mathf.Clamp01((t - 0.2f) / 0.2f));
+            RectTransform.localScale = new Vector3(scale, scale, 1f);
+
+            Color c = _baseColor;
+            c.a = t > 0.55f ? Mathf.Lerp(1f, 0f, (t - 0.55f) / 0.45f) : 1f;
+            Label.color = c;
+
+            if (Outline != null)
+            {
+                Color oc = Outline.effectColor;
+                oc.a = c.a * 0.85f;
+                Outline.effectColor = oc;
+            }
+
+            return t >= 1f;
+        }
+
+        public static FloatingPopupView CreateInstance(Transform parent, Font font)
+        {
+            var go = new GameObject("FloatingPopup", typeof(RectTransform), typeof(Text), typeof(Outline), typeof(FloatingPopupView));
+            go.transform.SetParent(parent, false);
+
+            var view = go.GetComponent<FloatingPopupView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            view.RectTransform.sizeDelta = new Vector2(480f, 96f);
+
+            view.Label = go.GetComponent<Text>();
+            view.Label.font = font;
+            view.Label.fontStyle = FontStyle.Bold;
+            view.Label.alignment = TextAnchor.MiddleCenter;
+            view.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            view.Label.verticalOverflow = VerticalWrapMode.Overflow;
+            view.Label.raycastTarget = false;
+
+            view.Outline = go.GetComponent<Outline>();
+            view.Outline.effectColor = new Color(0.05f, 0.05f, 0.12f, 0.85f);
+            view.Outline.effectDistance = new Vector2(2.5f, -2.5f);
+
+            return view;
+        }
+    }
+
+    /// <summary>
+    /// Pooled lightweight UI burst particle (zero ParticleSystem/GC overhead on low-end mobile).
+    /// </summary>
+    public class BurstParticleView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image DotImage;
+
+        private Vector2 _position;
+        private Vector2 _velocity;
+        private float _elapsed;
+        private float _lifetime;
+        private float _startSize;
+        private Color _baseColor;
+
+        public void Launch(Sprite sprite, Color color, Vector2 startPos, Vector2 velocity, float size, float lifetime)
+        {
+            _position = startPos;
+            _velocity = velocity;
+            _elapsed = 0f;
+            _lifetime = lifetime;
+            _startSize = size;
+            _baseColor = color;
+
+            DotImage.sprite = sprite;
+            DotImage.color = color;
+            RectTransform.anchoredPosition = startPos;
+            RectTransform.sizeDelta = new Vector2(size, size);
+            RectTransform.localScale = Vector3.one;
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = _lifetime > 0.001f ? Mathf.Clamp01(_elapsed / _lifetime) : 1f;
+
+            _velocity.y -= 520f * dt;
+            _velocity *= Mathf.Clamp01(1f - 2.4f * dt);
+            _position += _velocity * dt;
+
+            RectTransform.anchoredPosition = _position;
+            float s = Mathf.Lerp(1f, 0.1f, t);
+            RectTransform.localScale = new Vector3(s, s, 1f);
+
+            Color c = _baseColor;
+            c.a = 1f - t * t;
+            DotImage.color = c;
+
+            return t >= 1f;
+        }
+
+        public static BurstParticleView CreateInstance(Transform parent)
+        {
+            var go = new GameObject("BurstParticle", typeof(RectTransform), typeof(Image), typeof(BurstParticleView));
+            go.transform.SetParent(parent, false);
+
+            var view = go.GetComponent<BurstParticleView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            view.DotImage = go.GetComponent<Image>();
+            view.DotImage.raycastTarget = false;
+            return view;
+        }
+    }
+}

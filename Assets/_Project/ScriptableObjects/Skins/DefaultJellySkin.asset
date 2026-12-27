@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 086a223784bce64408d120d366517a4c, type: 3}
+  m_Name: DefaultJellySkin
+  m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.Data.BlockSkinSO
+  skinId: jelly_classic
+  displayName: Jelly Classic
+  blockColors:
+  - {r: 0.99, g: 0.29, b: 0.43, a: 1}
+  - {r: 1, g: 0.56, b: 0.14, a: 1}
+  - {r: 0.99, g: 0.81, b: 0.16, a: 1}
+  - {r: 0.22, g: 0.86, b: 0.48, a: 1}
+  - {r: 0.16, g: 0.78, b: 0.98, a: 1}
+  - {r: 0.36, g: 0.47, b: 1, a: 1}
+  - {r: 0.75, g: 0.34, b: 0.99, a: 1}
+  cellSprite: {fileID: 21300000, guid: 46d30769c4bbb2e449441e1fbe447986, type: 3}
+  ghostSprite: {fileID: 21300000, guid: 6cf9ce2a581063d42aa62330dd5bc221, type: 3}
+  bombIconSprite: {fileID: 21300000, guid: 2e8662d6b156edc4d8d018b80fe8bc2f, type: 3}
+  lightningIconSprite: {fileID: 21300000, guid: 30ec422b3e0c7b543bb4912599d2f083, type: 3}
+  bombBadgeColor: {r: 0.15, g: 0.1, b: 0.22, a: 0.92}
+  bombGlowColor: {r: 1, g: 0.48, b: 0.18, a: 1}
+  lightningBadgeColor: {r: 0.08, g: 0.16, b: 0.34, a: 0.92}
+  lightningGlowColor: {r: 0.45, g: 0.95, b: 1, a: 1}
+  placeSquashX: 1.18
+  placeSquashY: 0.84
+  placeBounceDuration: 0.22
+  clearPopScale: 1.24
+  clearDuration: 0.2
