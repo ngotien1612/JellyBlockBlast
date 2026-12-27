@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using JellyBlockBlast.Core;
 using JellyBlockBlast.Data;
+using JellyBlockBlast.Gameplay;
 
 namespace JellyBlockBlast.UI
 {
@@ -18,6 +19,24 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Image[] comboGracePips;
         [SerializeField] private Button restartButton;
 
+        [Header("Phase 2: Navigation, Objective & Boosters")]
+        [SerializeField] private Button homeButton;
+        [SerializeField] private Button shopButton;
+        [SerializeField] private GameObject objectiveBannerObj;
+        [SerializeField] private Text objectiveBannerText;
+        [SerializeField] private Button rotateButton;
+        [SerializeField] private Image rotateButtonBg;
+        [SerializeField] private Text rotateCostText;
+        [SerializeField] private Button refreshButton;
+        [SerializeField] private Image refreshButtonBg;
+        [SerializeField] private Text refreshCostText;
+        [SerializeField] private Button hammerButton;
+        [SerializeField] private Image hammerButtonBg;
+        [SerializeField] private Text hammerCostText;
+        [SerializeField] private GameObject targetingBannerObj;
+        [SerializeField] private Text targetingBannerText;
+        [SerializeField] private Button cancelTargetingButton;
+
         [Header("Effects & Pooling")]
         [SerializeField] private RectTransform effectsLayer;
         [SerializeField] private RectTransform poolRoot;
@@ -25,7 +44,7 @@ namespace JellyBlockBlast.UI
         private ObjectPool<FloatingPopupView> _popupPool;
         private ObjectPool<BurstParticleView> _particlePool;
         private readonly List<FloatingPopupView> _activePopups = new List<FloatingPopupView>(16);
-        private readonly List<BurstParticleView> _activeParticles = new List<BurstParticleView>(96);
+        private readonly List<BurstParticleView> _activeParticles = new List<BurstParticleView>(140);
 
         private BoardThemeSO _theme;
         private RectTransform _shakeTarget;
@@ -62,19 +81,63 @@ namespace JellyBlockBlast.UI
             poolRoot = fxPoolRoot;
         }
 
-        public void Initialize(BoardThemeSO theme, RectTransform boardShakeTarget, Action onRestartClicked)
+        public void SetPhase2References(
+            Button homeBtn,
+            Button shopBtn,
+            GameObject objBanner,
+            Text objText,
+            Button rotBtn,
+            Image rotBg,
+            Text rotCost,
+            Button refBtn,
+            Image refBg,
+            Text refCost,
+            Button hamBtn,
+            Image hamBg,
+            Text hamCost,
+            GameObject targetBanner,
+            Text targetText,
+            Button cancelBtn)
+        {
+            homeButton = homeBtn;
+            shopButton = shopBtn;
+            objectiveBannerObj = objBanner;
+            objectiveBannerText = objText;
+            rotateButton = rotBtn;
+            rotateButtonBg = rotBg;
+            rotateCostText = rotCost;
+            refreshButton = refBtn;
+            refreshButtonBg = refBg;
+            refreshCostText = refCost;
+            hammerButton = hamBtn;
+            hammerButtonBg = hamBg;
+            hammerCostText = hamCost;
+            targetingBannerObj = targetBanner;
+            targetingBannerText = targetText;
+            cancelTargetingButton = cancelBtn;
+        }
+
+        public void Initialize(
+            BoardThemeSO theme,
+            RectTransform boardShakeTarget,
+            Action onRestartClicked,
+            Action onHomeClicked = null,
+            Action onShopClicked = null,
+            Action onRotateClicked = null,
+            Action onRefreshClicked = null,
+            Action onHammerClicked = null,
+            Action onCancelTargeting = null)
         {
             _theme = theme;
             _shakeTarget = boardShakeTarget;
 
-            if (restartButton != null)
-            {
-                restartButton.onClick.RemoveAllListeners();
-                if (onRestartClicked != null)
-                {
-                    restartButton.onClick.AddListener(() => onRestartClicked());
-                }
-            }
+            BindButton(restartButton, onRestartClicked);
+            BindButton(homeButton, onHomeClicked);
+            BindButton(shopButton, onShopClicked);
+            BindButton(rotateButton, onRotateClicked);
+            BindButton(refreshButton, onRefreshClicked);
+            BindButton(hammerButton, onHammerClicked);
+            BindButton(cancelTargetingButton, onCancelTargeting);
 
             if (!_isInitialized)
             {
@@ -93,6 +156,23 @@ namespace JellyBlockBlast.UI
             }
 
             SetComboState(0, 0);
+            SetTargetingMode(BoosterTargetingMode.None);
+            SetLevelObjectiveText(string.Empty);
+        }
+
+        public void ApplyTheme(BoardThemeSO theme)
+        {
+            _theme = theme;
+        }
+
+        private static void BindButton(Button btn, Action handler)
+        {
+            if (btn == null) return;
+            btn.onClick.RemoveAllListeners();
+            if (handler != null)
+            {
+                btn.onClick.AddListener(() => handler());
+            }
         }
 
         public void SetScore(int score, bool instant)
@@ -127,6 +207,107 @@ namespace JellyBlockBlast.UI
             {
                 _goldPunchTimer = 0.24f;
             }
+        }
+
+        public void SetLevelObjectiveText(string objectiveText)
+        {
+            bool hasObj = !string.IsNullOrEmpty(objectiveText);
+            if (objectiveBannerObj != null)
+            {
+                objectiveBannerObj.SetActive(hasObj);
+            }
+            if (objectiveBannerText != null && hasObj)
+            {
+                objectiveBannerText.text = objectiveText;
+            }
+        }
+
+        public void RefreshBoosterButtons(BoosterManager boosters, int playerGold)
+        {
+            if (boosters == null)
+            {
+                return;
+            }
+
+            UpdateBoosterVisual(
+                rotateButtonBg,
+                rotateCostText,
+                boosters.FreeRotatesLeft,
+                BoosterManager.RotateGoldCost,
+                playerGold,
+                boosters.ActiveMode == BoosterTargetingMode.Rotate);
+
+            UpdateBoosterVisual(
+                refreshButtonBg,
+                refreshCostText,
+                boosters.FreeRefreshesLeft,
+                BoosterManager.RefreshGoldCost,
+                playerGold,
+                false);
+
+            UpdateBoosterVisual(
+                hammerButtonBg,
+                hammerCostText,
+                boosters.FreeHammersLeft,
+                BoosterManager.HammerGoldCost,
+                playerGold,
+                boosters.ActiveMode == BoosterTargetingMode.Hammer);
+        }
+
+        private static void UpdateBoosterVisual(Image bg, Text costText, int freeLeft, int goldCost, int playerGold, bool isSelected)
+        {
+            bool affordable = freeLeft > 0 || playerGold >= goldCost;
+
+            if (bg != null)
+            {
+                if (isSelected)
+                {
+                    bg.color = new Color(0.25f, 0.82f, 0.98f, 1f);
+                }
+                else if (affordable)
+                {
+                    bg.color = new Color(0.21f, 0.26f, 0.48f, 0.96f);
+                }
+                else
+                {
+                    bg.color = new Color(0.14f, 0.16f, 0.28f, 0.78f);
+                }
+            }
+
+            if (costText != null)
+            {
+                if (freeLeft > 0)
+                {
+                    costText.text = $"FREE x{freeLeft}";
+                    costText.color = isSelected ? new Color(0.05f, 0.12f, 0.20f, 1f) : new Color(0.42f, 0.95f, 0.64f, 1f);
+                }
+                else
+                {
+                    costText.text = $"{goldCost} G";
+                    costText.color = isSelected
+                        ? new Color(0.05f, 0.12f, 0.20f, 1f)
+                        : (affordable ? new Color(1.0f, 0.84f, 0.24f, 1f) : new Color(0.60f, 0.64f, 0.76f, 0.8f));
+                }
+            }
+        }
+
+        public void SetTargetingMode(BoosterTargetingMode mode)
+        {
+            if (targetingBannerObj == null)
+            {
+                return;
+            }
+
+            bool active = mode != BoosterTargetingMode.None;
+            targetingBannerObj.SetActive(active);
+            if (!active || targetingBannerText == null)
+            {
+                return;
+            }
+
+            targetingBannerText.text = mode == BoosterTargetingMode.Rotate
+                ? "TAP ANY PIECE TO ROTATE 90°"
+                : "TAP BOARD CELL TO SMASH 3×3";
         }
 
         public void SetComboState(int combo, int graceMovesRemaining)
@@ -251,7 +432,6 @@ namespace JellyBlockBlast.UI
         {
             float dt = Time.deltaTime;
 
-            // Smooth score counter
             if (Mathf.Abs(_displayedScore - _targetScore) > 0.5f)
             {
                 _displayedScore = Mathf.MoveTowards(
@@ -269,7 +449,6 @@ namespace JellyBlockBlast.UI
                 scoreValueText.text = _targetScore.ToString("N0");
             }
 
-            // Gold text punch animation
             if (_goldPunchTimer > 0f && goldValueText != null)
             {
                 _goldPunchTimer -= dt;
@@ -281,7 +460,6 @@ namespace JellyBlockBlast.UI
                 }
             }
 
-            // Board micro-shake
             if (_isShaking && _shakeTarget != null)
             {
                 _shakeTimer -= dt;
@@ -299,7 +477,6 @@ namespace JellyBlockBlast.UI
                 }
             }
 
-            // Active floating popups
             for (int i = _activePopups.Count - 1; i >= 0; i--)
             {
                 if (_activePopups[i].Tick(dt))
@@ -309,7 +486,6 @@ namespace JellyBlockBlast.UI
                 }
             }
 
-            // Active burst particles
             for (int i = _activeParticles.Count - 1; i >= 0; i--)
             {
                 if (_activeParticles[i].Tick(dt))

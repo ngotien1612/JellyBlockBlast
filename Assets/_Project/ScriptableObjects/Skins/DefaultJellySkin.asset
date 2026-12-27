@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.Data.BlockSkinSO
   skinId: jelly_classic
   displayName: Jelly Classic
+  subtitle: Glossy vibrant jelly cubes
+  price: 0
   blockColors:
   - {r: 0.99, g: 0.29, b: 0.43, a: 1}
   - {r: 1, g: 0.56, b: 0.14, a: 1}
@@ -26,6 +28,8 @@ MonoBehaviour:
   ghostSprite: {fileID: 21300000, guid: 6cf9ce2a581063d42aa62330dd5bc221, type: 3}
   bombIconSprite: {fileID: 21300000, guid: 2e8662d6b156edc4d8d018b80fe8bc2f, type: 3}
   lightningIconSprite: {fileID: 21300000, guid: 30ec422b3e0c7b543bb4912599d2f083, type: 3}
+  colorSpecificSprites: []
+  tintColorSpecificSprites: 0
   bombBadgeColor: {r: 0.15, g: 0.1, b: 0.22, a: 0.92}
   bombGlowColor: {r: 1, g: 0.48, b: 0.18, a: 1}
   lightningBadgeColor: {r: 0.08, g: 0.16, b: 0.34, a: 0.92}

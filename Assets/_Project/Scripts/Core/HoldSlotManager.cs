@@ -47,6 +47,25 @@ namespace JellyBlockBlast.Core
             RefreshVisual();
         }
 
+        public void SetSkin(BlockSkinSO skin)
+        {
+            _skin = skin;
+            RefreshVisual();
+        }
+
+        public bool RotateHeldPiece()
+        {
+            if (HeldPiece == null)
+            {
+                return false;
+            }
+
+            HeldPiece = new BlockPieceInstance(HeldPiece.Shape.CreateRotated90CW(), HeldPiece.ColorIndex);
+            RefreshVisual();
+            OnHoldChanged?.Invoke(HeldPiece);
+            return true;
+        }
+
         public void ApplyTheme(BoardThemeSO theme)
         {
             _theme = theme;

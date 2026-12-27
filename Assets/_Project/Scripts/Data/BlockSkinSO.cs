@@ -5,20 +5,22 @@ namespace JellyBlockBlast.Data
     [CreateAssetMenu(fileName = "NewBlockSkin", menuName = "JellyBlockBlast/Block Skin", order = 1)]
     public class BlockSkinSO : ScriptableObject
     {
-        [Header("Identity")]
+        [Header("Identity & Shop")]
         public string skinId = "jelly_classic";
         public string displayName = "Jelly Classic";
+        public string subtitle = "Glossy vibrant jelly cubes";
+        public int price = 0;
 
         [Header("Jelly Palette")]
         public Color[] blockColors = new Color[]
         {
-            new Color(0.98f, 0.30f, 0.42f, 1f), // Coral Red
-            new Color(1.00f, 0.56f, 0.16f, 1f), // Tangerine Orange
-            new Color(0.99f, 0.80f, 0.18f, 1f), // Sunny Lemon
-            new Color(0.24f, 0.84f, 0.48f, 1f), // Mint Lime
-            new Color(0.18f, 0.78f, 0.96f, 1f), // Sky Cyan
-            new Color(0.35f, 0.46f, 0.99f, 1f), // Berry Blue
-            new Color(0.73f, 0.34f, 0.98f, 1f)  // Grape Purple
+            new Color(0.99f, 0.29f, 0.43f, 1f),
+            new Color(1.00f, 0.56f, 0.14f, 1f),
+            new Color(0.99f, 0.81f, 0.16f, 1f),
+            new Color(0.22f, 0.86f, 0.48f, 1f),
+            new Color(0.16f, 0.78f, 0.98f, 1f),
+            new Color(0.36f, 0.47f, 1.00f, 1f),
+            new Color(0.75f, 0.34f, 0.99f, 1f)
         };
 
         [Header("Sprites")]
@@ -26,6 +28,10 @@ namespace JellyBlockBlast.Data
         public Sprite ghostSprite;
         public Sprite bombIconSprite;
         public Sprite lightningIconSprite;
+
+        [Header("Optional Per-Color Tile Sprites (e.g. Sushi Bento)")]
+        public Sprite[] colorSpecificSprites;
+        public bool tintColorSpecificSprites = false;
 
         [Header("Special Block Accents")]
         public Color bombBadgeColor = new Color(0.16f, 0.12f, 0.22f, 0.92f);
@@ -40,7 +46,17 @@ namespace JellyBlockBlast.Data
         [Range(1.0f, 1.5f)] public float clearPopScale = 1.24f;
         [Range(0.08f, 0.40f)] public float clearDuration = 0.20f;
 
-        public int ColorCount => blockColors != null && blockColors.Length > 0 ? blockColors.Length : 1;
+        public int ColorCount
+        {
+            get
+            {
+                if (colorSpecificSprites != null && colorSpecificSprites.Length > 0)
+                {
+                    return colorSpecificSprites.Length;
+                }
+                return blockColors != null && blockColors.Length > 0 ? blockColors.Length : 1;
+            }
+        }
 
         public Color GetColor(int index)
         {
@@ -51,6 +67,28 @@ namespace JellyBlockBlast.Data
 
             int safeIndex = ((index % blockColors.Length) + blockColors.Length) % blockColors.Length;
             return blockColors[safeIndex];
+        }
+
+        public Sprite GetCellSprite(int colorIndex)
+        {
+            if (colorSpecificSprites != null && colorSpecificSprites.Length > 0)
+            {
+                int safeIndex = ((colorIndex % colorSpecificSprites.Length) + colorSpecificSprites.Length) % colorSpecificSprites.Length;
+                if (colorSpecificSprites[safeIndex] != null)
+                {
+                    return colorSpecificSprites[safeIndex];
+                }
+            }
+            return cellSprite;
+        }
+
+        public Color GetTileTint(int colorIndex)
+        {
+            if (colorSpecificSprites != null && colorSpecificSprites.Length > 0 && !tintColorSpecificSprites)
+            {
+                return Color.white;
+            }
+            return GetColor(colorIndex);
         }
     }
 }

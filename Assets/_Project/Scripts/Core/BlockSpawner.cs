@@ -110,6 +110,33 @@ namespace JellyBlockBlast.Core
             OnTrayUpdated?.Invoke();
         }
 
+        public bool RotatePieceInSlot(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= TraySlotCount || _pieces[slotIndex] == null)
+            {
+                return false;
+            }
+
+            BlockPieceInstance current = _pieces[slotIndex];
+            BlockShapeData rotatedShape = current.Shape.CreateRotated90CW();
+            _pieces[slotIndex] = new BlockPieceInstance(rotatedShape, current.ColorIndex);
+            RefreshVisuals();
+            OnTrayUpdated?.Invoke();
+            return true;
+        }
+
+        public void SetRotateHighlight(bool active)
+        {
+            for (int i = 0; i < TraySlotCount; i++)
+            {
+                if (slotRects[i] != null)
+                {
+                    bool highlight = active && _pieces[i] != null;
+                    slotRects[i].localScale = highlight ? Vector3.one * 1.05f : Vector3.one;
+                }
+            }
+        }
+
         public void ConsumeSlot(int slotIndex)
         {
             if (slotIndex < 0 || slotIndex >= TraySlotCount)

@@ -94,14 +94,14 @@ namespace JellyBlockBlast.Core
                 return;
             }
 
-            Color color = skin != null ? skin.GetColor(piece.ColorIndex) : Color.white;
+            Color color = skin != null ? skin.GetTileTint(piece.ColorIndex) : Color.white;
             if (dimmed)
             {
                 color = Color.Lerp(color, new Color(0.28f, 0.30f, 0.40f, 1f), 0.55f);
                 color.a = 0.65f;
             }
 
-            Sprite sprite = skin != null ? skin.cellSprite : null;
+            Sprite sprite = skin != null ? skin.GetCellSprite(piece.ColorIndex) : null;
             float step = cellSize + cellGap;
             Vector2Int[] cells = piece.Shape.Cells;
 

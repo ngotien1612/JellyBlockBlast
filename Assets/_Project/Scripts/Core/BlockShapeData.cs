@@ -84,6 +84,20 @@ namespace JellyBlockBlast.Core
                 }
             }
         }
+
+        /// <summary>
+        /// Returns a new BlockShapeData rotated 90 degrees clockwise (Y-up grid space).
+        /// </summary>
+        public BlockShapeData CreateRotated90CW()
+        {
+            var rotated = new Vector2Int[Cells.Length];
+            for (int i = 0; i < Cells.Length; i++)
+            {
+                // 90 deg CW in Y-up: (x, y) -> (y, Width - 1 - x)
+                rotated[i] = new Vector2Int(Cells[i].y, Width - 1 - Cells[i].x);
+            }
+            return new BlockShapeData($"{Id}_R", Tier, Weight, rotated);
+        }
     }
 
     [Serializable]

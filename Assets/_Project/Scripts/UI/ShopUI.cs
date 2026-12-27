@@ -1,0 +1,322 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using JellyBlockBlast.Data;
+
+namespace JellyBlockBlast.UI
+{
+    public class ShopUI : MonoBehaviour
+    {
+        public enum ShopTab
+        {
+            Skins = 0,
+            Themes = 1
+        }
+
+        [Header("Root & Header")]
+        [SerializeField] private GameObject rootPanel;
+        [SerializeField] private Text goldBalanceText;
+        [SerializeField] private Text feedbackText;
+        [SerializeField] private Button closeButton;
+
+        [Header("Tabs")]
+        [SerializeField] private Button skinsTabButton;
+        [SerializeField] private Image skinsTabBg;
+        [SerializeField] private Button themesTabButton;
+        [SerializeField] private Image themesTabBg;
+
+        [Header("4 Item Cards")]
+        [SerializeField] private GameObject[] cardRoots = new GameObject[4];
+        [SerializeField] private Image[] cardSwatchBg = new Image[4];
+        [SerializeField] private Image[] cardSwatchIcon = new Image[4];
+        [SerializeField] private Text[] cardTitleTexts = new Text[4];
+        [SerializeField] private Text[] cardSubtitleTexts = new Text[4];
+        [SerializeField] private Button[] cardActionButtons = new Button[4];
+        [SerializeField] private Image[] cardActionButtonBgs = new Image[4];
+        [SerializeField] private Text[] cardActionButtonTexts = new Text[4];
+
+        private ShopTab _activeTab = ShopTab.Skins;
+        private BlockSkinSO[] _skins;
+        private BoardThemeSO[] _themes;
+        private SaveManager _save;
+        private Func<BlockSkinSO, bool> _onSelectOrBuySkin;
+        private Func<BoardThemeSO, bool> _onSelectOrBuyTheme;
+        private Action _onClose;
+        private float _feedbackTimer;
+
+        public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
+        public ShopTab ActiveTab => _activeTab;
+
+        public void SetReferences(
+            GameObject root,
+            Text goldTxt,
+            Text feedbackTxt,
+            Button closeBtn,
+            Button skinsBtn,
+            Image skinsBg,
+            Button themesBtn,
+            Image themesBg,
+            GameObject[] cards,
+            Image[] swatchBgs,
+            Image[] swatchIcons,
+            Text[] titles,
+            Text[] subtitles,
+            Button[] actionBtns,
+            Image[] actionBgs,
+            Text[] actionTxts)
+        {
+            rootPanel = root;
+            goldBalanceText = goldTxt;
+            feedbackText = feedbackTxt;
+            closeButton = closeBtn;
+            skinsTabButton = skinsBtn;
+            skinsTabBg = skinsBg;
+            themesTabButton = themesBtn;
+            themesTabBg = themesBg;
+            cardRoots = cards;
+            cardSwatchBg = swatchBgs;
+            cardSwatchIcon = swatchIcons;
+            cardTitleTexts = titles;
+            cardSubtitleTexts = subtitles;
+            cardActionButtons = actionBtns;
+            cardActionButtonBgs = actionBgs;
+            cardActionButtonTexts = actionTxts;
+        }
+
+        public void Initialize(
+            SaveManager save,
+            BlockSkinSO[] skins,
+            BoardThemeSO[] themes,
+            Func<BlockSkinSO, bool> onSelectOrBuySkin,
+            Func<BoardThemeSO, bool> onSelectOrBuyTheme,
+            Action onClose)
+        {
+            _save = save;
+            _skins = skins;
+            _themes = themes;
+            _onSelectOrBuySkin = onSelectOrBuySkin;
+            _onSelectOrBuyTheme = onSelectOrBuyTheme;
+            _onClose = onClose;
+
+            if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
+                closeButton.onClick.AddListener(() =>
+                {
+                    Hide();
+                    _onClose?.Invoke();
+                });
+            }
+            if (skinsTabButton != null)
+            {
+                skinsTabButton.onClick.RemoveAllListeners();
+                skinsTabButton.onClick.AddListener(() => SelectTab(ShopTab.Skins));
+            }
+            if (themesTabButton != null)
+            {
+                themesTabButton.onClick.RemoveAllListeners();
+                themesTabButton.onClick.AddListener(() => SelectTab(ShopTab.Themes));
+            }
+
+            if (cardActionButtons != null)
+            {
+                for (int i = 0; i < cardActionButtons.Length; i++)
+                {
+                    int idx = i;
+                    if (cardActionButtons[i] != null)
+                    {
+                        cardActionButtons[i].onClick.RemoveAllListeners();
+                        cardActionButtons[i].onClick.AddListener(() => OnCardClicked(idx));
+                    }
+                }
+            }
+
+            Hide();
+        }
+
+        public void Show(ShopTab initialTab = ShopTab.Skins)
+        {
+            if (rootPanel != null)
+            {
+                rootPanel.SetActive(true);
+            }
+            SetFeedback(string.Empty);
+            SelectTab(initialTab);
+        }
+
+        public void Hide()
+        {
+            if (rootPanel != null)
+            {
+                rootPanel.SetActive(false);
+            }
+        }
+
+        public void SelectTab(ShopTab tab)
+        {
+            _activeTab = tab;
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            if (_save == null || _save.Data == null)
+            {
+                return;
+            }
+
+            if (goldBalanceText != null)
+            {
+                goldBalanceText.text = $"{_save.Data.gold:N0} GOLD";
+            }
+
+            Color activeTabCol = new Color(0.24f, 0.72f, 0.98f, 1f);
+            Color inactiveTabCol = new Color(0.18f, 0.21f, 0.38f, 0.95f);
+
+            if (skinsTabBg != null) skinsTabBg.color = _activeTab == ShopTab.Skins ? activeTabCol : inactiveTabCol;
+            if (themesTabBg != null) themesTabBg.color = _activeTab == ShopTab.Themes ? activeTabCol : inactiveTabCol;
+
+            if (_activeTab == ShopTab.Skins)
+            {
+                RefreshSkinsCards();
+            }
+            else
+            {
+                RefreshThemesCards();
+            }
+        }
+
+        private void RefreshSkinsCards()
+        {
+            int count = _skins != null ? _skins.Length : 0;
+            for (int i = 0; i < cardRoots.Length; i++)
+            {
+                bool hasItem = i < count && _skins[i] != null;
+                if (cardRoots[i] != null) cardRoots[i].SetActive(hasItem);
+                if (!hasItem) continue;
+
+                BlockSkinSO skin = _skins[i];
+                bool unlocked = _save.IsSkinUnlocked(skin.skinId);
+                bool equipped = _save.Data.equippedSkinId == skin.skinId;
+                bool affordable = _save.Data.gold >= skin.price;
+
+                if (cardSwatchBg[i] != null)
+                {
+                    cardSwatchBg[i].color = new Color(0.12f, 0.14f, 0.28f, 1f);
+                }
+                if (cardSwatchIcon[i] != null)
+                {
+                    cardSwatchIcon[i].sprite = skin.GetCellSprite(0);
+                    cardSwatchIcon[i].color = skin.GetTileTint(0);
+                }
+                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = skin.displayName;
+                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = skin.subtitle;
+
+                ConfigureActionButton(i, unlocked, equipped, affordable, skin.price);
+            }
+        }
+
+        private void RefreshThemesCards()
+        {
+            int count = _themes != null ? _themes.Length : 0;
+            for (int i = 0; i < cardRoots.Length; i++)
+            {
+                bool hasItem = i < count && _themes[i] != null;
+                if (cardRoots[i] != null) cardRoots[i].SetActive(hasItem);
+                if (!hasItem) continue;
+
+                BoardThemeSO theme = _themes[i];
+                bool unlocked = _save.IsThemeUnlocked(theme.themeId);
+                bool equipped = _save.Data.equippedThemeId == theme.themeId;
+                bool affordable = _save.Data.gold >= theme.price;
+
+                if (cardSwatchBg[i] != null)
+                {
+                    cardSwatchBg[i].color = theme.boardFrameColor;
+                }
+                if (cardSwatchIcon[i] != null)
+                {
+                    cardSwatchIcon[i].sprite = theme.emptyCellSprite != null ? theme.emptyCellSprite : theme.roundedPanelSprite;
+                    cardSwatchIcon[i].color = theme.emptyCellColor;
+                }
+                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = theme.displayName;
+                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = theme.subtitle;
+
+                ConfigureActionButton(i, unlocked, equipped, affordable, theme.price);
+            }
+        }
+
+        private void ConfigureActionButton(int idx, bool unlocked, bool equipped, bool affordable, int price)
+        {
+            if (cardActionButtons[idx] != null)
+            {
+                cardActionButtons[idx].interactable = !equipped;
+            }
+
+            if (equipped)
+            {
+                cardActionButtonBgs[idx].color = new Color(0.20f, 0.78f, 0.46f, 1f);
+                cardActionButtonTexts[idx].text = "EQUIPPED";
+                cardActionButtonTexts[idx].color = new Color(0.05f, 0.16f, 0.09f, 1f);
+            }
+            else if (unlocked)
+            {
+                cardActionButtonBgs[idx].color = new Color(0.26f, 0.62f, 0.98f, 1f);
+                cardActionButtonTexts[idx].text = "EQUIP";
+                cardActionButtonTexts[idx].color = Color.white;
+            }
+            else if (affordable)
+            {
+                cardActionButtonBgs[idx].color = new Color(1.00f, 0.78f, 0.18f, 1f);
+                cardActionButtonTexts[idx].text = $"BUY {price} G";
+                cardActionButtonTexts[idx].color = new Color(0.16f, 0.10f, 0.02f, 1f);
+            }
+            else
+            {
+                cardActionButtonBgs[idx].color = new Color(0.28f, 0.30f, 0.44f, 0.85f);
+                cardActionButtonTexts[idx].text = $"{price} G";
+                cardActionButtonTexts[idx].color = new Color(0.74f, 0.78f, 0.90f, 0.9f);
+            }
+        }
+
+        private void OnCardClicked(int idx)
+        {
+            if (_activeTab == ShopTab.Skins)
+            {
+                if (_skins == null || idx < 0 || idx >= _skins.Length || _skins[idx] == null) return;
+                BlockSkinSO skin = _skins[idx];
+                bool ok = _onSelectOrBuySkin != null && _onSelectOrBuySkin(skin);
+                SetFeedback(ok ? $"EQUIPPED {skin.displayName.ToUpperInvariant()}!" : $"NEED {skin.price} GOLD!");
+            }
+            else
+            {
+                if (_themes == null || idx < 0 || idx >= _themes.Length || _themes[idx] == null) return;
+                BoardThemeSO theme = _themes[idx];
+                bool ok = _onSelectOrBuyTheme != null && _onSelectOrBuyTheme(theme);
+                SetFeedback(ok ? $"EQUIPPED {theme.displayName.ToUpperInvariant()}!" : $"NEED {theme.price} GOLD!");
+            }
+
+            Refresh();
+        }
+
+        private void SetFeedback(string message)
+        {
+            if (feedbackText == null) return;
+            feedbackText.text = message;
+            feedbackText.gameObject.SetActive(!string.IsNullOrEmpty(message));
+            _feedbackTimer = string.IsNullOrEmpty(message) ? 0f : 1.8f;
+        }
+
+        private void Update()
+        {
+            if (_feedbackTimer > 0f)
+            {
+                _feedbackTimer -= Time.unscaledDeltaTime;
+                if (_feedbackTimer <= 0f && feedbackText != null)
+                {
+                    feedbackText.gameObject.SetActive(false);
+                }
+            }
+        }
+    }
+}

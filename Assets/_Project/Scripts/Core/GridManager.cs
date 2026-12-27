@@ -11,7 +11,19 @@ namespace JellyBlockBlast.Core
         public bool Occupied;
         public int ColorIndex;
         public SpecialBlockType SpecialType;
+        public int IceHits;
+        public bool HasGem;
+        public int CountdownMoves;
         public BlockCellVisual Visual;
+    }
+
+    public struct CellClearSummary
+    {
+        public int BlocksDestroyed;
+        public int IceCracked;
+        public int IceBroken;
+        public int GemsCollected;
+        public int CountdownBombsDefused;
     }
 
     public class GridManager : MonoBehaviour
@@ -94,8 +106,9 @@ namespace JellyBlockBlast.Core
         private void BuildGridVisuals()
         {
             Sprite badgeSprite = _theme != null ? _theme.circleParticleSprite : null;
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _cellVisualPool = new ObjectPool<BlockCellVisual>(
-                () => BlockCellVisual.CreateInstance(poolRoot, badgeSprite),
+                () => BlockCellVisual.CreateInstance(poolRoot, badgeSprite, font),
                 poolRoot,
                 initialCapacity: 80);
 
@@ -187,9 +200,8 @@ namespace JellyBlockBlast.Core
 
                     if (_cells[c, r].Occupied && _cells[c, r].Visual != null && skin != null)
                     {
-                        _cells[c, r].Visual.BodyImage.sprite = skin.cellSprite;
-                        _cells[c, r].Visual.BodyImage.color = skin.GetColor(_cells[c, r].ColorIndex);
-                        _cells[c, r].Visual.ApplySpecialVisual(skin, _cells[c, r].SpecialType);
+                        CellState st = _cells[c, r];
+                        st.Visual.ApplyAppearance(skin, theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, st.CountdownMoves);
                     }
                 }
             }
@@ -588,7 +600,6 @@ namespace JellyBlockBlast.Core
                 return;
             }
 
-            Color blockColor = _skin != null ? _skin.GetColor(piece.ColorIndex) : Color.white;
             Vector2Int[] cells = piece.Shape.Cells;
 
             for (int i = 0; i < cells.Length; i++)
@@ -597,7 +608,7 @@ namespace JellyBlockBlast.Core
                 int r = originRow + cells[i].y;
 
                 BlockCellVisual visual = _cellVisualPool.Get(blocksLayer);
-                visual.Configure(_skin, blockColor, SpecialBlockType.None, GetCellLocalPosition(c, r), CellSize);
+                visual.Configure(_skin, _theme, piece.ColorIndex, SpecialBlockType.None, 0, false, 0, GetCellLocalPosition(c, r), CellSize);
                 visual.PlayPlaceBounce(_skin);
                 TrackAnimation(visual);
 
@@ -606,11 +617,154 @@ namespace JellyBlockBlast.Core
                     Occupied = true,
                     ColorIndex = piece.ColorIndex,
                     SpecialType = SpecialBlockType.None,
+                    IceHits = 0,
+                    HasGem = false,
+                    CountdownMoves = 0,
                     Visual = visual
                 };
 
                 outPlacedCells.Add(new Vector2Int(c, r));
             }
+        }
+
+        public void PlacePresetCell(int col, int row, int colorIndex, bool hasGem, int iceHits, int countdownMoves)
+        {
+            if (!IsInBounds(col, row))
+            {
+                return;
+            }
+
+            if (_cells[col, row].Occupied && _cells[col, row].Visual != null)
+            {
+                _cells[col, row].Visual.CancelAnimation();
+                ReleaseVisualToPool(_cells[col, row].Visual);
+            }
+
+            int clampedIce = Mathf.Clamp(iceHits, 0, 2);
+            int clampedCd = Mathf.Max(0, countdownMoves);
+
+            BlockCellVisual visual = _cellVisualPool.Get(blocksLayer);
+            visual.Configure(
+                _skin,
+                _theme,
+                colorIndex,
+                SpecialBlockType.None,
+                clampedIce,
+                hasGem,
+                clampedCd,
+                GetCellLocalPosition(col, row),
+                CellSize);
+
+            _cells[col, row] = new CellState
+            {
+                Occupied = true,
+                ColorIndex = colorIndex,
+                SpecialType = SpecialBlockType.None,
+                IceHits = clampedIce,
+                HasGem = hasGem,
+                CountdownMoves = clampedCd,
+                Visual = visual
+            };
+        }
+
+        public int CountRemainingIce()
+        {
+            int count = 0;
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_cells[c, r].Occupied && _cells[c, r].IceHits > 0)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        public int CountRemainingGems()
+        {
+            int count = 0;
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_cells[c, r].Occupied && _cells[c, r].HasGem)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Decrements all active Countdown Bombs by 1 move; returns true if any bomb reached 0 (exploded).
+        /// </summary>
+        public bool TickCountdownBombs(List<Vector2Int> outExplodedCells)
+        {
+            outExplodedCells?.Clear();
+            bool anyExploded = false;
+
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (!_cells[c, r].Occupied || _cells[c, r].CountdownMoves <= 0)
+                    {
+                        continue;
+                    }
+
+                    CellState st = _cells[c, r];
+                    st.CountdownMoves--;
+                    _cells[c, r] = st;
+
+                    if (st.Visual != null)
+                    {
+                        st.Visual.ApplyAppearance(_skin, _theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, Mathf.Max(0, st.CountdownMoves));
+                        if (st.CountdownMoves <= 3)
+                        {
+                            st.Visual.PlayPlaceBounce(_skin);
+                            TrackAnimation(st.Visual);
+                        }
+                    }
+
+                    if (st.CountdownMoves <= 0)
+                    {
+                        anyExploded = true;
+                        outExplodedCells?.Add(new Vector2Int(c, r));
+                    }
+                }
+            }
+
+            return anyExploded;
+        }
+
+        public bool TryScreenPointToCell(Vector2 screenPosition, Camera uiCamera, out int col, out int row)
+        {
+            col = -1;
+            row = -1;
+            if (gridAreaRect == null || CellStep <= 0.01f)
+            {
+                return false;
+            }
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(gridAreaRect, screenPosition, uiCamera, out Vector2 localPt))
+            {
+                return false;
+            }
+
+            int c = Mathf.RoundToInt(localPt.x / CellStep + 3.5f);
+            int r = Mathf.RoundToInt(localPt.y / CellStep + 3.5f);
+            if (!IsInBounds(c, r))
+            {
+                return false;
+            }
+
+            col = c;
+            row = r;
+            return true;
         }
 
         public void FindCompletedLines(List<int> outRows, List<int> outCols)
@@ -655,6 +809,13 @@ namespace JellyBlockBlast.Core
 
         public void ClearCells(IReadOnlyCollection<Vector2Int> cellsToClear, int extraBurstPerCell = 0)
         {
+            ClearCells(cellsToClear, extraBurstPerCell, out _);
+        }
+
+        public void ClearCells(IReadOnlyCollection<Vector2Int> cellsToClear, int extraBurstPerCell, out CellClearSummary summary)
+        {
+            summary = default;
+
             foreach (Vector2Int pos in cellsToClear)
             {
                 if (!IsInBounds(pos.x, pos.y) || !_cells[pos.x, pos.y].Occupied)
@@ -663,12 +824,41 @@ namespace JellyBlockBlast.Core
                 }
 
                 CellState state = _cells[pos.x, pos.y];
+                Vector2 worldPos = GetCellWorldPosition(pos.x, pos.y);
+
+                // 2-hit Ice: first clear cracks the ice; block remains until cleared a 2nd time
+                if (state.IceHits >= 2)
+                {
+                    state.IceHits = 1;
+                    _cells[pos.x, pos.y] = state;
+                    summary.IceCracked++;
+
+                    if (state.Visual != null)
+                    {
+                        state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves);
+                        state.Visual.PlayPlaceBounce(_skin);
+                        TrackAnimation(state.Visual);
+                    }
+
+                    OnCellBurstRequested?.Invoke(worldPos, new Color(0.76f, 0.94f, 1.00f, 1f), 7);
+                    continue;
+                }
+
+                // Destroy cell cleanly
                 _cells[pos.x, pos.y] = default;
+                summary.BlocksDestroyed++;
+                if (state.IceHits == 1) summary.IceBroken++;
+                if (state.HasGem) summary.GemsCollected++;
+                if (state.CountdownMoves > 0) summary.CountdownBombsDefused++;
 
                 Color color = _skin != null ? _skin.GetColor(state.ColorIndex) : Color.white;
-                Vector2 worldPos = GetCellWorldPosition(pos.x, pos.y);
                 int burstCount = (state.SpecialType != SpecialBlockType.None ? 10 : 4) + Mathf.Max(0, extraBurstPerCell);
                 OnCellBurstRequested?.Invoke(worldPos, color, burstCount);
+
+                if (state.HasGem)
+                {
+                    OnCellBurstRequested?.Invoke(worldPos, new Color(0.50f, 0.96f, 1.00f, 1f), 6);
+                }
 
                 if (state.Visual != null)
                 {
@@ -685,15 +875,19 @@ namespace JellyBlockBlast.Core
                 return;
             }
 
-            // Release any existing visual cleanly if cell was somehow occupied
+            // Do not overwrite an intact cracked Ice block that survived this clear
+            if (_cells[col, row].Occupied && _cells[col, row].IceHits > 0)
+            {
+                return;
+            }
+
             if (_cells[col, row].Occupied && _cells[col, row].Visual != null)
             {
                 ReleaseVisualToPool(_cells[col, row].Visual);
             }
 
-            Color blockColor = _skin != null ? _skin.GetColor(colorIndex) : Color.white;
             BlockCellVisual visual = _cellVisualPool.Get(blocksLayer);
-            visual.Configure(_skin, blockColor, specialType, GetCellLocalPosition(col, row), CellSize);
+            visual.Configure(_skin, _theme, colorIndex, specialType, 0, false, 0, GetCellLocalPosition(col, row), CellSize);
             visual.PlayPlaceBounce(_skin);
             TrackAnimation(visual);
 
@@ -702,6 +896,9 @@ namespace JellyBlockBlast.Core
                 Occupied = true,
                 ColorIndex = colorIndex,
                 SpecialType = specialType,
+                IceHits = 0,
+                HasGem = false,
+                CountdownMoves = 0,
                 Visual = visual
             };
 

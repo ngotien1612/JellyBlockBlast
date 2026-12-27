@@ -14,8 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.Data.BoardThemeSO
   themeId: default_theme
   displayName: Twilight Jelly
+  subtitle: Deep indigo twilight glow
+  price: 0
   backgroundTopColor: {r: 1, g: 1, b: 1, a: 1}
   backgroundBottomColor: {r: 0.08, g: 0.09, b: 0.21, a: 1}
+  backgroundSprite: {fileID: 21300000, guid: 6f0425e6e5f637a44965190949d34bad, type: 3}
   boardFrameColor: {r: 0.18, g: 0.22, b: 0.41, a: 1}
   boardInnerColor: {r: 0.1, g: 0.13, b: 0.27, a: 1}
   emptyCellColor: {r: 0.18, g: 0.22, b: 0.4, a: 1}
@@ -25,8 +28,12 @@ MonoBehaviour:
   trayPanelColor: {r: 0.14, g: 0.17, b: 0.33, a: 0.94}
   holdSlotColor: {r: 0.19, g: 0.23, b: 0.44, a: 0.96}
   holdSlotHighlightColor: {r: 0.28, g: 0.8, b: 0.98, a: 1}
+  primaryTextColor: {r: 1, g: 1, b: 1, a: 1}
   goldTextColor: {r: 1, g: 0.84, b: 0.24, a: 1}
   accentTextColor: {r: 0.55, g: 0.86, b: 1, a: 1}
   roundedPanelSprite: {fileID: 21300000, guid: 9cd1132ed483d3640be38fbf7a5cc74b, type: 3}
   emptyCellSprite: {fileID: 21300000, guid: ac5821badecee504a818cd8ef0048171, type: 3}
   circleParticleSprite: {fileID: 21300000, guid: d90dfe0db829a5647ba2a791da1ab1b7, type: 3}
+  iceOverlaySprite: {fileID: 21300000, guid: b075253a5321b494184e7764fa2e16e5, type: 3}
+  iceCrackedSprite: {fileID: 21300000, guid: 4cc28360d12384045ad743d8a6af00d5, type: 3}
+  gemIconSprite: {fileID: 21300000, guid: 4b9978c12b320564cae3396052f9d93c, type: 3}

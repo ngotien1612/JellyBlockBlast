@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 086a223784bce64408d120d366517a4c, type: 3}
+  m_Name: CandyGummySkin
+  m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.Data.BlockSkinSO
+  skinId: candy_gummy
+  displayName: Candy Gummy
+  subtitle: Pastel sugar-coated & extra bouncy
+  price: 150
+  blockColors:
+  - {r: 1, g: 0.48, b: 0.68, a: 1}
+  - {r: 1, g: 0.7, b: 0.4, a: 1}
+  - {r: 1, g: 0.9, b: 0.45, a: 1}
+  - {r: 0.45, g: 0.94, b: 0.68, a: 1}
+  - {r: 0.46, g: 0.86, b: 1, a: 1}
+  - {r: 0.76, g: 0.58, b: 1, a: 1}
+  - {r: 1, g: 0.54, b: 0.88, a: 1}
+  cellSprite: {fileID: 21300000, guid: f3689f85cdb92b24da433e5f3b7f7d74, type: 3}
+  ghostSprite: {fileID: 21300000, guid: 6cf9ce2a581063d42aa62330dd5bc221, type: 3}
+  bombIconSprite: {fileID: 21300000, guid: 2e8662d6b156edc4d8d018b80fe8bc2f, type: 3}
+  lightningIconSprite: {fileID: 21300000, guid: 30ec422b3e0c7b543bb4912599d2f083, type: 3}
+  colorSpecificSprites: []
+  tintColorSpecificSprites: 0
+  bombBadgeColor: {r: 0.16, g: 0.12, b: 0.22, a: 0.92}
+  bombGlowColor: {r: 1, g: 0.42, b: 0.18, a: 1}
+  lightningBadgeColor: {r: 0.1, g: 0.18, b: 0.34, a: 0.92}
+  lightningGlowColor: {r: 0.45, g: 0.92, b: 1, a: 1}
+  placeSquashX: 1.26
+  placeSquashY: 0.78
+  placeBounceDuration: 0.28
+  clearPopScale: 1.32
+  clearDuration: 0.22

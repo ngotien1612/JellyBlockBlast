@@ -41,6 +41,7 @@ namespace JellyBlockBlast.Core
 
         public event Action<BlockPieceInstance, int, int, DragSourceType, int> OnPieceDroppedOnBoard;
         public event Action<int> OnTrayPieceDroppedOnHold;
+        public Func<DragSourceType, int, bool> OnSlotTapIntercept;
 
         public void SetReferences(RectTransform dragLayer, PiecePreviewView pieceView, Camera cam)
         {
@@ -84,6 +85,12 @@ namespace JellyBlockBlast.Core
         public void BeginPointerDrag(DragSourceType sourceType, int slotIndex, PointerEventData eventData)
         {
             if (!_isEnabled || _isDragging || _grid == null)
+            {
+                return;
+            }
+
+            // Allow active booster targeting (e.g. Rotate Booster) to intercept slot taps cleanly
+            if (OnSlotTapIntercept != null && OnSlotTapIntercept(sourceType, slotIndex))
             {
                 return;
             }

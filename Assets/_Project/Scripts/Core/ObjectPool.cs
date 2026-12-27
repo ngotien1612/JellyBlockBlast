@@ -87,14 +87,19 @@ namespace JellyBlockBlast.Core
     }
 
     /// <summary>
-    /// Pooled visual representing a single jelly block cell on the 8x8 board (including special block overlay).
+    /// Pooled visual representing a single block cell on the 8x8 board
+    /// (supports Special Blocks, 2-hit Ice, embedded Gems, and Countdown Bombs with zero runtime allocations).
     /// </summary>
     public class BlockCellVisual : MonoBehaviour
     {
         public RectTransform RectTransform;
         public Image BodyImage;
+        public Image IceOverlayImage;
+        public Image GemIconImage;
         public Image BadgeImage;
         public Image SpecialIconImage;
+        public Image CountdownBadgeImage;
+        public Text CountdownText;
 
         private bool _isAnimating;
         private bool _isClearing;
@@ -121,15 +126,18 @@ namespace JellyBlockBlast.Core
 
         public void Configure(
             BlockSkinSO skin,
-            Color color,
+            BoardThemeSO theme,
+            int colorIndex,
             SpecialBlockType specialType,
+            int iceHits,
+            bool hasGem,
+            int countdownMoves,
             Vector2 anchoredPos,
             float size)
         {
             _isAnimating = false;
             _isClearing = false;
             _onClearFinished = null;
-            _baseColor = color;
 
             RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -138,16 +146,87 @@ namespace JellyBlockBlast.Core
             RectTransform.sizeDelta = new Vector2(size, size);
             RectTransform.localScale = Vector3.one;
 
-            BodyImage.sprite = skin != null ? skin.cellSprite : null;
-            BodyImage.color = color;
-
-            ApplySpecialVisual(skin, specialType);
+            ApplyAppearance(skin, theme, colorIndex, specialType, iceHits, hasGem, countdownMoves);
         }
 
         public void SetLayout(Vector2 anchoredPos, float size)
         {
             RectTransform.anchoredPosition = anchoredPos;
             RectTransform.sizeDelta = new Vector2(size, size);
+        }
+
+        public void ApplyAppearance(
+            BlockSkinSO skin,
+            BoardThemeSO theme,
+            int colorIndex,
+            SpecialBlockType specialType,
+            int iceHits,
+            bool hasGem,
+            int countdownMoves)
+        {
+            Color tileTint = skin != null ? skin.GetTileTint(colorIndex) : Color.white;
+            _baseColor = tileTint;
+
+            BodyImage.sprite = skin != null ? skin.GetCellSprite(colorIndex) : null;
+            BodyImage.color = tileTint;
+
+            // Ice overlay (2-hit intact vs 1-hit cracked)
+            if (IceOverlayImage != null)
+            {
+                if (iceHits > 0)
+                {
+                    IceOverlayImage.gameObject.SetActive(true);
+                    IceOverlayImage.sprite = iceHits >= 2
+                        ? (theme != null ? theme.iceOverlaySprite : null)
+                        : (theme != null ? theme.iceCrackedSprite : null);
+                    IceOverlayImage.color = iceHits >= 2
+                        ? new Color(0.84f, 0.96f, 1.00f, 0.86f)
+                        : new Color(0.92f, 0.98f, 1.00f, 0.78f);
+                }
+                else
+                {
+                    IceOverlayImage.gameObject.SetActive(false);
+                }
+            }
+
+            // Embedded Gem icon
+            if (GemIconImage != null)
+            {
+                if (hasGem)
+                {
+                    GemIconImage.gameObject.SetActive(true);
+                    GemIconImage.sprite = theme != null ? theme.gemIconSprite : null;
+                    GemIconImage.color = Color.white;
+                }
+                else
+                {
+                    GemIconImage.gameObject.SetActive(false);
+                }
+            }
+
+            // Special Block badge & icon
+            ApplySpecialVisual(skin, specialType);
+
+            // Countdown Bomb turn counter
+            if (CountdownBadgeImage != null && CountdownText != null)
+            {
+                if (countdownMoves > 0)
+                {
+                    CountdownBadgeImage.gameObject.SetActive(true);
+                    bool urgent = countdownMoves <= 3;
+                    CountdownBadgeImage.color = urgent
+                        ? new Color(0.88f, 0.14f, 0.18f, 0.96f)
+                        : new Color(0.14f, 0.10f, 0.20f, 0.92f);
+                    CountdownText.text = countdownMoves.ToString();
+                    CountdownText.color = urgent
+                        ? new Color(1.00f, 0.96f, 0.78f, 1f)
+                        : new Color(1.00f, 0.80f, 0.28f, 1f);
+                }
+                else
+                {
+                    CountdownBadgeImage.gameObject.SetActive(false);
+                }
+            }
         }
 
         public void ApplySpecialVisual(BlockSkinSO skin, SpecialBlockType specialType)
@@ -202,10 +281,6 @@ namespace JellyBlockBlast.Core
             _onClearFinished = onFinished;
         }
 
-        /// <summary>
-        /// Steps active jelly animation; returns true when finished.
-        /// Driven centrally by GridManager only for active animated visuals.
-        /// </summary>
         public bool TickAnimation(float dt)
         {
             if (!_isAnimating)
@@ -218,7 +293,6 @@ namespace JellyBlockBlast.Core
 
             if (!_isClearing)
             {
-                // Elastic jelly squash-and-stretch settling cleanly to (1, 1, 1)
                 float damp = Mathf.Exp(-5.5f * t) * Mathf.Cos(t * Mathf.PI * 2.5f);
                 float sx = 1f + (_squashX - 1f) * damp;
                 float sy = 1f + (_squashY - 1f) * damp;
@@ -234,7 +308,6 @@ namespace JellyBlockBlast.Core
             }
             else
             {
-                // Quick pop-out then shrink to zero
                 float scale;
                 if (t < 0.35f)
                 {
@@ -265,7 +338,7 @@ namespace JellyBlockBlast.Core
             }
         }
 
-        public static BlockCellVisual CreateInstance(Transform parent, Sprite defaultBadgeSprite)
+        public static BlockCellVisual CreateInstance(Transform parent, Sprite defaultBadgeSprite, Font font)
         {
             var go = new GameObject("BlockCellVisual", typeof(RectTransform), typeof(Image), typeof(BlockCellVisual));
             go.transform.SetParent(parent, false);
@@ -274,6 +347,31 @@ namespace JellyBlockBlast.Core
             visual.RectTransform = go.GetComponent<RectTransform>();
             visual.BodyImage = go.GetComponent<Image>();
             visual.BodyImage.raycastTarget = false;
+
+            // Embedded Gem icon
+            var gemGo = new GameObject("GemIcon", typeof(RectTransform), typeof(Image));
+            gemGo.transform.SetParent(go.transform, false);
+            var gemRect = gemGo.GetComponent<RectTransform>();
+            gemRect.anchorMin = new Vector2(0.18f, 0.18f);
+            gemRect.anchorMax = new Vector2(0.82f, 0.82f);
+            gemRect.offsetMin = Vector2.zero;
+            gemRect.offsetMax = Vector2.zero;
+            visual.GemIconImage = gemGo.GetComponent<Image>();
+            visual.GemIconImage.preserveAspect = true;
+            visual.GemIconImage.raycastTarget = false;
+            gemGo.SetActive(false);
+
+            // Frosted Ice overlay (covers tile + gem when frozen)
+            var iceGo = new GameObject("IceOverlay", typeof(RectTransform), typeof(Image));
+            iceGo.transform.SetParent(go.transform, false);
+            var iceRect = iceGo.GetComponent<RectTransform>();
+            iceRect.anchorMin = Vector2.zero;
+            iceRect.anchorMax = Vector2.one;
+            iceRect.offsetMin = Vector2.zero;
+            iceRect.offsetMax = Vector2.zero;
+            visual.IceOverlayImage = iceGo.GetComponent<Image>();
+            visual.IceOverlayImage.raycastTarget = false;
+            iceGo.SetActive(false);
 
             // Special block center badge
             var badgeGo = new GameObject("SpecialBadge", typeof(RectTransform), typeof(Image));
@@ -300,6 +398,36 @@ namespace JellyBlockBlast.Core
             visual.SpecialIconImage.preserveAspect = true;
             visual.SpecialIconImage.raycastTarget = false;
             iconGo.SetActive(false);
+
+            // Countdown Bomb circular turn badge
+            var cdGo = new GameObject("CountdownBadge", typeof(RectTransform), typeof(Image));
+            cdGo.transform.SetParent(go.transform, false);
+            var cdRect = cdGo.GetComponent<RectTransform>();
+            cdRect.anchorMin = new Vector2(0.14f, 0.14f);
+            cdRect.anchorMax = new Vector2(0.86f, 0.86f);
+            cdRect.offsetMin = Vector2.zero;
+            cdRect.offsetMax = Vector2.zero;
+            visual.CountdownBadgeImage = cdGo.GetComponent<Image>();
+            visual.CountdownBadgeImage.sprite = defaultBadgeSprite;
+            visual.CountdownBadgeImage.raycastTarget = false;
+
+            var cdTxtGo = new GameObject("CountdownText", typeof(RectTransform), typeof(Text));
+            cdTxtGo.transform.SetParent(cdGo.transform, false);
+            var cdTxtRect = cdTxtGo.GetComponent<RectTransform>();
+            cdTxtRect.anchorMin = Vector2.zero;
+            cdTxtRect.anchorMax = Vector2.one;
+            cdTxtRect.offsetMin = Vector2.zero;
+            cdTxtRect.offsetMax = Vector2.zero;
+            visual.CountdownText = cdTxtGo.GetComponent<Text>();
+            visual.CountdownText.font = font;
+            visual.CountdownText.fontStyle = FontStyle.Bold;
+            visual.CountdownText.fontSize = 30;
+            visual.CountdownText.resizeTextForBestFit = true;
+            visual.CountdownText.resizeTextMinSize = 14;
+            visual.CountdownText.resizeTextMaxSize = 32;
+            visual.CountdownText.alignment = TextAnchor.MiddleCenter;
+            visual.CountdownText.raycastTarget = false;
+            cdGo.SetActive(false);
 
             return visual;
         }
@@ -374,7 +502,7 @@ namespace JellyBlockBlast.Core
             view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
-            view.RectTransform.sizeDelta = new Vector2(480f, 96f);
+            view.RectTransform.sizeDelta = new Vector2(540f, 96f);
 
             view.Label = go.GetComponent<Text>();
             view.Label.font = font;

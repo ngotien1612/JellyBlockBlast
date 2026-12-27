@@ -1,0 +1,371 @@
+{
+  "levels": [
+    {
+      "levelNumber": 1,
+      "levelName": "First Spark",
+      "targetScore": 450,
+      "targetGems": 0,
+      "clearAllIce": true,
+      "star2Score": 700,
+      "star3Score": 1000,
+      "goldReward": 40,
+      "presets": [
+        { "col": 3, "row": 3, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 3, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 2,
+      "levelName": "Gem Discovery",
+      "targetScore": 500,
+      "targetGems": 3,
+      "clearAllIce": false,
+      "star2Score": 800,
+      "star3Score": 1200,
+      "goldReward": 45,
+      "presets": [
+        { "col": 2, "row": 3, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 3, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 5, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 5, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 3,
+      "levelName": "Frozen Corners",
+      "targetScore": 0,
+      "targetGems": 0,
+      "clearAllIce": true,
+      "star2Score": 750,
+      "star3Score": 1150,
+      "goldReward": 50,
+      "presets": [
+        { "col": 1, "row": 1, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 1, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 1, "row": 6, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 6, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 4,
+      "levelName": "Frost & Jewels",
+      "targetScore": 0,
+      "targetGems": 4,
+      "clearAllIce": true,
+      "star2Score": 900,
+      "star3Score": 1400,
+      "goldReward": 55,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 2, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 2, "row": 5, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 5,
+      "levelName": "Ticking Clock",
+      "targetScore": 750,
+      "targetGems": 0,
+      "clearAllIce": false,
+      "star2Score": 1100,
+      "star3Score": 1600,
+      "goldReward": 60,
+      "presets": [
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 10 },
+        { "col": 2, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 2, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 4, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 6,
+      "levelName": "Ice Bridge",
+      "targetScore": 650,
+      "targetGems": 2,
+      "clearAllIce": true,
+      "star2Score": 1150,
+      "star3Score": 1700,
+      "goldReward": 65,
+      "presets": [
+        { "col": 1, "row": 4, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 4, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 4, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 4, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 2, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 6, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 7,
+      "levelName": "Ruby Cluster",
+      "targetScore": 0,
+      "targetGems": 6,
+      "clearAllIce": false,
+      "star2Score": 1200,
+      "star3Score": 1800,
+      "goldReward": 70,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 2, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 5, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 1, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 6, "row": 1, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 8,
+      "levelName": "Defuse & Chill",
+      "targetScore": 900,
+      "targetGems": 0,
+      "clearAllIce": true,
+      "star2Score": 1350,
+      "star3Score": 1950,
+      "goldReward": 75,
+      "presets": [
+        { "col": 4, "row": 4, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9 },
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 5, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 9,
+      "levelName": "Twin Timers",
+      "targetScore": 1000,
+      "targetGems": 2,
+      "clearAllIce": false,
+      "star2Score": 1450,
+      "star3Score": 2100,
+      "goldReward": 80,
+      "presets": [
+        { "col": 2, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 10 },
+        { "col": 5, "row": 4, "colorIndex": 1, "hasGem": false, "iceHits": 0, "countdownMoves": 10 },
+        { "col": 2, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 3, "colorIndex": 5, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 10,
+      "levelName": "Frozen Jewels",
+      "targetScore": 0,
+      "targetGems": 4,
+      "clearAllIce": true,
+      "star2Score": 1500,
+      "star3Score": 2200,
+      "goldReward": 90,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 11,
+      "levelName": "Crystal Cross",
+      "targetScore": 1100,
+      "targetGems": 4,
+      "clearAllIce": true,
+      "star2Score": 1650,
+      "star3Score": 2400,
+      "goldReward": 90,
+      "presets": [
+        { "col": 3, "row": 1, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 6, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 1, "row": 3, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 3, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 3, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 4, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 12,
+      "levelName": "Glacier Checker",
+      "targetScore": 0,
+      "targetGems": 0,
+      "clearAllIce": true,
+      "star2Score": 1700,
+      "star3Score": 2500,
+      "goldReward": 95,
+      "presets": [
+        { "col": 1, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 6, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 6, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 13,
+      "levelName": "Blast Rush",
+      "targetScore": 1400,
+      "targetGems": 0,
+      "clearAllIce": false,
+      "star2Score": 2000,
+      "star3Score": 2800,
+      "goldReward": 100,
+      "presets": [
+        { "col": 1, "row": 4, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
+        { "col": 6, "row": 4, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9 },
+        { "col": 3, "row": 2, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 2, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 5, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 5, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 14,
+      "levelName": "Diamond Ring",
+      "targetScore": 0,
+      "targetGems": 8,
+      "clearAllIce": false,
+      "star2Score": 1900,
+      "star3Score": 2700,
+      "goldReward": 105,
+      "presets": [
+        { "col": 3, "row": 1, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 1, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 1, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 1, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 6, "row": 3, "colorIndex": 4, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 6, "row": 4, "colorIndex": 5, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 6, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 6, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 15,
+      "levelName": "Frozen Vault",
+      "targetScore": 1200,
+      "targetGems": 4,
+      "clearAllIce": true,
+      "star2Score": 1950,
+      "star3Score": 2850,
+      "goldReward": 115,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9 },
+        { "col": 4, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 16,
+      "levelName": "Triple Threat",
+      "targetScore": 1500,
+      "targetGems": 5,
+      "clearAllIce": true,
+      "star2Score": 2200,
+      "star3Score": 3100,
+      "goldReward": 120,
+      "presets": [
+        { "col": 1, "row": 1, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 6, "row": 1, "colorIndex": 1, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 6, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 1, "row": 6, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 2, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 }
+      ]
+    },
+    {
+      "levelNumber": 17,
+      "levelName": "Danger Zone",
+      "targetScore": 1650,
+      "targetGems": 3,
+      "clearAllIce": false,
+      "star2Score": 2350,
+      "star3Score": 3300,
+      "goldReward": 125,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
+        { "col": 5, "row": 2, "colorIndex": 1, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
+        { "col": 3, "row": 5, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9 },
+        { "col": 2, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 3, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    },
+    {
+      "levelNumber": 18,
+      "levelName": "Arctic Citadel",
+      "targetScore": 1500,
+      "targetGems": 4,
+      "clearAllIce": true,
+      "star2Score": 2400,
+      "star3Score": 3400,
+      "goldReward": 130,
+      "presets": [
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 2, "colorIndex": 4, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 2, "row": 5, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 5, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 1, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 6, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 }
+      ]
+    },
+    {
+      "levelNumber": 19,
+      "levelName": "Jewel Heist",
+      "targetScore": 1800,
+      "targetGems": 8,
+      "clearAllIce": true,
+      "star2Score": 2600,
+      "star3Score": 3600,
+      "goldReward": 140,
+      "presets": [
+        { "col": 1, "row": 2, "colorIndex": 0, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 2, "colorIndex": 1, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 1, "row": 5, "colorIndex": 2, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 5, "colorIndex": 3, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 1, "colorIndex": 5, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 6, "colorIndex": 6, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 4, "row": 6, "colorIndex": 0, "hasGem": true, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 }
+      ]
+    },
+    {
+      "levelNumber": 20,
+      "levelName": "Jelly Master Finale",
+      "targetScore": 2200,
+      "targetGems": 6,
+      "clearAllIce": true,
+      "star2Score": 3000,
+      "star3Score": 4200,
+      "goldReward": 200,
+      "presets": [
+        { "col": 1, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 1, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 6, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
+        { "col": 4, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
+        { "col": 3, "row": 4, "colorIndex": 1, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
+        { "col": 2, "row": 4, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
+        { "col": 5, "row": 3, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+      ]
+    }
+  ]
+}

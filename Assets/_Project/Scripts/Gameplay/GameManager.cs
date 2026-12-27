@@ -9,9 +9,11 @@ namespace JellyBlockBlast.Gameplay
 {
     public class GameManager : MonoBehaviour
     {
-        [Header("Default Assets (Phase 2 Swappable)")]
+        [Header("Skin & Theme Catalog (Shop + Live Swap)")]
         [SerializeField] private BlockSkinSO activeSkin;
         [SerializeField] private BoardThemeSO activeTheme;
+        [SerializeField] private BlockSkinSO[] availableSkins;
+        [SerializeField] private BoardThemeSO[] availableThemes;
 
         [Header("Systems")]
         [SerializeField] private SaveManager saveManager;
@@ -21,29 +23,45 @@ namespace JellyBlockBlast.Gameplay
         [SerializeField] private ComboSystem comboSystem;
         [SerializeField] private DragController dragController;
         [SerializeField] private SpecialBlockResolver specialBlockResolver;
+        [SerializeField] private LevelController levelController;
+        [SerializeField] private BoosterManager boosterManager;
         [SerializeField] private HudUI hudUI;
         [SerializeField] private GameOverUI gameOverUI;
+        [SerializeField] private LevelResultUI levelResultUI;
+        [SerializeField] private MainMenuUI mainMenuUI;
+        [SerializeField] private ShopUI shopUI;
         [SerializeField] private ResponsiveLayoutController layoutController;
 
-        [Header("Background Visuals")]
+        [Header("Scene Visuals")]
         [SerializeField] private Camera mainCamera;
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Image trayPanelImage;
+        [SerializeField] private GameObject gameplayRoot;
 
         private readonly List<Vector2Int> _placedCellsBuffer = new List<Vector2Int>(9);
         private readonly List<int> _completedRowsBuffer = new List<int>(GridManager.GridSize);
         private readonly List<int> _completedColsBuffer = new List<int>(GridManager.GridSize);
+        private readonly List<Vector2Int> _explodedBombsBuffer = new List<Vector2Int>(8);
 
+        private GameMode _currentMode = GameMode.Endless;
+        private int _currentLevelNumber = 1;
         private int _score;
         private int _goldEarnedThisRun;
         private bool _beatBestThisRun;
         private bool _isGameOver;
+        private bool _inMainMenu;
 
         public int Score => _score;
+        public GameMode CurrentMode => _currentMode;
+        public int CurrentLevelNumber => _currentLevelNumber;
+        public BlockSkinSO ActiveSkin => activeSkin;
+        public BoardThemeSO ActiveTheme => activeTheme;
 
         public void SetReferences(
             BlockSkinSO skin,
             BoardThemeSO theme,
+            BlockSkinSO[] skinsCatalog,
+            BoardThemeSO[] themesCatalog,
             SaveManager save,
             GridManager grid,
             BlockSpawner spawner,
@@ -51,15 +69,23 @@ namespace JellyBlockBlast.Gameplay
             ComboSystem combo,
             DragController drag,
             SpecialBlockResolver resolver,
+            LevelController levelCtrl,
+            BoosterManager boosterMgr,
             HudUI hud,
             GameOverUI gameOver,
+            LevelResultUI lvlResult,
+            MainMenuUI mainMenu,
+            ShopUI shop,
             ResponsiveLayoutController layout,
             Camera cam,
             Image bgImage,
-            Image trayBgImage)
+            Image trayBgImage,
+            GameObject gameplayContainer)
         {
             activeSkin = skin;
             activeTheme = theme;
+            availableSkins = skinsCatalog;
+            availableThemes = themesCatalog;
             saveManager = save;
             gridManager = grid;
             blockSpawner = spawner;
@@ -67,12 +93,18 @@ namespace JellyBlockBlast.Gameplay
             comboSystem = combo;
             dragController = drag;
             specialBlockResolver = resolver;
+            levelController = levelCtrl;
+            boosterManager = boosterMgr;
             hudUI = hud;
             gameOverUI = gameOver;
+            levelResultUI = lvlResult;
+            mainMenuUI = mainMenu;
+            shopUI = shop;
             layoutController = layout;
             mainCamera = cam;
             backgroundImage = bgImage;
             trayPanelImage = trayBgImage;
+            gameplayRoot = gameplayContainer;
         }
 
         private void Awake()
@@ -84,7 +116,7 @@ namespace JellyBlockBlast.Gameplay
         private void Start()
         {
             InitializeSystems();
-            StartNewGame();
+            ShowMainMenu();
         }
 
         private void OnDestroy()
@@ -93,6 +125,7 @@ namespace JellyBlockBlast.Gameplay
             {
                 dragController.OnPieceDroppedOnBoard -= HandlePieceDroppedOnBoard;
                 dragController.OnTrayPieceDroppedOnHold -= HandleTrayPieceDroppedOnHold;
+                dragController.OnSlotTapIntercept = null;
             }
             if (gridManager != null)
             {
@@ -106,27 +139,30 @@ namespace JellyBlockBlast.Gameplay
             {
                 saveManager.OnGoldChanged -= HandleGoldChanged;
                 saveManager.OnHighScoreChanged -= HandleHighScoreChanged;
+                saveManager.OnStarsChanged -= HandleStarsChanged;
             }
             if (layoutController != null)
             {
                 layoutController.OnLayoutUpdated -= HandleLayoutUpdated;
+            }
+            if (boosterManager != null)
+            {
+                boosterManager.OnBoostersChanged -= HandleBoostersChanged;
+                boosterManager.OnTargetingModeChanged -= HandleBoosterTargetingChanged;
+                boosterManager.OnBoosterFeedback -= HandleBoosterFeedback;
+                boosterManager.OnHammerCellSelected -= HandleHammerCellSelected;
+                boosterManager.OnPieceRotated -= HandlePieceRotated;
+                boosterManager.OnTrayRefreshed -= HandleTrayRefreshed;
             }
         }
 
         private void InitializeSystems()
         {
             saveManager.Initialize();
+            levelController.Initialize();
 
-            if (activeSkin == null)
-            {
-                activeSkin = ScriptableObject.CreateInstance<BlockSkinSO>();
-            }
-            if (activeTheme == null)
-            {
-                activeTheme = ScriptableObject.CreateInstance<BoardThemeSO>();
-            }
-
-            ApplyTheme(activeTheme);
+            // Resolve equipped skin & theme from save data
+            ResolveEquippedAssets();
 
             layoutController.Initialize();
             layoutController.OnLayoutUpdated += HandleLayoutUpdated;
@@ -141,47 +177,203 @@ namespace JellyBlockBlast.Gameplay
             dragController.OnPieceDroppedOnBoard += HandlePieceDroppedOnBoard;
             dragController.OnTrayPieceDroppedOnHold += HandleTrayPieceDroppedOnHold;
 
+            boosterManager.Initialize(saveManager, blockSpawner, holdSlotManager, gridManager, mainCamera);
+            dragController.OnSlotTapIntercept = boosterManager.HandleSlotTapForRotate;
+            boosterManager.OnBoostersChanged += HandleBoostersChanged;
+            boosterManager.OnTargetingModeChanged += HandleBoosterTargetingChanged;
+            boosterManager.OnBoosterFeedback += HandleBoosterFeedback;
+            boosterManager.OnHammerCellSelected += HandleHammerCellSelected;
+            boosterManager.OnPieceRotated += HandlePieceRotated;
+            boosterManager.OnTrayRefreshed += HandleTrayRefreshed;
+
             comboSystem.OnComboChanged += HandleComboChanged;
 
-            hudUI.Initialize(activeTheme, gridManager.BoardFrameRect, RestartGame);
+            hudUI.Initialize(
+                activeTheme,
+                gridManager.BoardFrameRect,
+                RestartGame,
+                ShowMainMenu,
+                OpenShop,
+                () => boosterManager.OnRotateButtonClicked(),
+                () => boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo),
+                () => boosterManager.OnHammerButtonClicked(),
+                () => boosterManager.CancelTargeting());
+
             gameOverUI.Initialize(activeTheme, RestartGame);
+            levelResultUI.Initialize(ShowMainMenu);
+
+            mainMenuUI.Initialize(
+                StartLevelMode,
+                StartEndlessMode,
+                OpenShop);
+
+            shopUI.Initialize(
+                saveManager,
+                availableSkins,
+                availableThemes,
+                HandleSelectOrBuySkin,
+                HandleSelectOrBuyTheme,
+                HandleShopClosed);
 
             saveManager.OnGoldChanged += HandleGoldChanged;
             saveManager.OnHighScoreChanged += HandleHighScoreChanged;
+            saveManager.OnStarsChanged += HandleStarsChanged;
+
+            ApplySkinAndThemeLive(activeSkin, activeTheme);
 
             hudUI.SetBestScore(saveManager.Data.highScore);
             hudUI.SetGold(saveManager.Data.gold, animate: false);
+            mainMenuUI.Refresh(saveManager);
 
-            // Force one synchronized layout pass so grid & tray previews have exact screen sizes on frame 1
             layoutController.ForceRebuildLayout();
         }
 
-        public void ApplyTheme(BoardThemeSO theme)
+        private void ResolveEquippedAssets()
         {
-            if (theme == null)
+            if (availableSkins != null && availableSkins.Length > 0)
             {
-                return;
-            }
-
-            if (mainCamera != null)
-            {
-                mainCamera.backgroundColor = theme.backgroundBottomColor;
-            }
-
-            if (backgroundImage != null)
-            {
-                backgroundImage.color = theme.backgroundTopColor;
-            }
-
-            if (trayPanelImage != null)
-            {
-                trayPanelImage.color = theme.trayPanelColor;
-                if (theme.roundedPanelSprite != null)
+                string targetSkin = saveManager.Data.equippedSkinId;
+                for (int i = 0; i < availableSkins.Length; i++)
                 {
-                    trayPanelImage.sprite = theme.roundedPanelSprite;
+                    if (availableSkins[i] != null && availableSkins[i].skinId == targetSkin)
+                    {
+                        activeSkin = availableSkins[i];
+                        break;
+                    }
+                }
+                if (activeSkin == null) activeSkin = availableSkins[0];
+            }
+            if (activeSkin == null) activeSkin = ScriptableObject.CreateInstance<BlockSkinSO>();
+
+            if (availableThemes != null && availableThemes.Length > 0)
+            {
+                string targetTheme = saveManager.Data.equippedThemeId;
+                for (int i = 0; i < availableThemes.Length; i++)
+                {
+                    if (availableThemes[i] != null && availableThemes[i].themeId == targetTheme)
+                    {
+                        activeTheme = availableThemes[i];
+                        break;
+                    }
+                }
+                if (activeTheme == null) activeTheme = availableThemes[0];
+            }
+            if (activeTheme == null) activeTheme = ScriptableObject.CreateInstance<BoardThemeSO>();
+        }
+
+        public void ApplySkinAndThemeLive(BlockSkinSO skin, BoardThemeSO theme)
+        {
+            if (skin != null) activeSkin = skin;
+            if (theme != null) activeTheme = theme;
+
+            if (mainCamera != null && activeTheme != null)
+            {
+                mainCamera.backgroundColor = activeTheme.backgroundBottomColor;
+            }
+            if (backgroundImage != null && activeTheme != null)
+            {
+                if (activeTheme.backgroundSprite != null)
+                {
+                    backgroundImage.sprite = activeTheme.backgroundSprite;
+                }
+                backgroundImage.color = activeTheme.backgroundTopColor;
+            }
+            if (trayPanelImage != null && activeTheme != null)
+            {
+                trayPanelImage.color = activeTheme.trayPanelColor;
+                if (activeTheme.roundedPanelSprite != null)
+                {
+                    trayPanelImage.sprite = activeTheme.roundedPanelSprite;
                     trayPanelImage.type = Image.Type.Sliced;
                 }
             }
+
+            gridManager?.ApplyThemeAndSkin(activeSkin, activeTheme);
+            blockSpawner?.SetSkin(activeSkin);
+            holdSlotManager?.SetSkin(activeSkin);
+            holdSlotManager?.ApplyTheme(activeTheme);
+            dragController?.SetSkin(activeSkin);
+            hudUI?.ApplyTheme(activeTheme);
+            mainMenuUI?.ApplyTheme(activeTheme);
+        }
+
+        public void ShowMainMenu()
+        {
+            _inMainMenu = true;
+            _isGameOver = false;
+            boosterManager?.CancelTargeting();
+            dragController?.SetEnabled(false);
+            hudUI?.ClearActiveEffects();
+            gameOverUI?.Hide();
+            levelResultUI?.Hide();
+            shopUI?.Hide();
+
+            if (gameplayRoot != null) gameplayRoot.SetActive(false);
+            mainMenuUI?.Refresh(saveManager);
+            mainMenuUI?.Show();
+        }
+
+        public void StartEndlessMode()
+        {
+            _currentMode = GameMode.Endless;
+            EnterGameplay();
+            StartNewGame();
+        }
+
+        public void StartLevelMode(int levelNumber)
+        {
+            _currentMode = GameMode.Level;
+            _currentLevelNumber = Mathf.Clamp(levelNumber, 1, Mathf.Max(1, levelController.TotalLevels));
+            EnterGameplay();
+            StartNewGame();
+        }
+
+        private void EnterGameplay()
+        {
+            _inMainMenu = false;
+            mainMenuUI?.Hide();
+            shopUI?.Hide();
+            if (gameplayRoot != null) gameplayRoot.SetActive(true);
+            layoutController?.ForceRebuildLayout();
+        }
+
+        public void OpenShop()
+        {
+            boosterManager?.CancelTargeting();
+            dragController?.SetEnabled(false);
+            shopUI?.Show(ShopUI.ShopTab.Skins);
+        }
+
+        private void HandleShopClosed()
+        {
+            if (!_inMainMenu && !_isGameOver)
+            {
+                dragController?.SetEnabled(true);
+            }
+            mainMenuUI?.Refresh(saveManager);
+            hudUI?.RefreshBoosterButtons(boosterManager, saveManager.Data.gold);
+        }
+
+        public bool HandleSelectOrBuySkin(BlockSkinSO skin)
+        {
+            if (skin == null) return false;
+            bool ok = saveManager.TryPurchaseSkin(skin.skinId, skin.price);
+            if (ok)
+            {
+                ApplySkinAndThemeLive(skin, activeTheme);
+            }
+            return ok;
+        }
+
+        public bool HandleSelectOrBuyTheme(BoardThemeSO theme)
+        {
+            if (theme == null) return false;
+            bool ok = saveManager.TryPurchaseTheme(theme.themeId, theme.price);
+            if (ok)
+            {
+                ApplySkinAndThemeLive(activeSkin, theme);
+            }
+            return ok;
         }
 
         public void RestartGame()
@@ -197,15 +389,28 @@ namespace JellyBlockBlast.Gameplay
             _beatBestThisRun = false;
 
             gameOverUI.Hide();
+            levelResultUI.Hide();
             dragController.SetEnabled(true);
             hudUI.ClearActiveEffects();
-            gridManager.ResetBoard();
             holdSlotManager.ResetHold();
             comboSystem.ResetCombo();
+            boosterManager.ResetRunBoosters();
+
+            if (_currentMode == GameMode.Level)
+            {
+                levelController.SetupLevel(_currentLevelNumber, gridManager);
+                hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(0, gridManager));
+            }
+            else
+            {
+                gridManager.ResetBoard();
+                hudUI.SetLevelObjectiveText(string.Empty);
+            }
 
             hudUI.SetScore(0, instant: true);
             hudUI.SetBestScore(saveManager.Data.highScore);
             hudUI.SetGold(saveManager.Data.gold, animate: false);
+            hudUI.RefreshBoosterButtons(boosterManager, saveManager.Data.gold);
 
             blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
             holdSlotManager.RefreshVisual();
@@ -218,7 +423,7 @@ namespace JellyBlockBlast.Gameplay
             DragSourceType sourceType,
             int traySlotIndex)
         {
-            if (_isGameOver || piece == null || !gridManager.CanPlace(piece.Shape, originCol, originRow))
+            if (_isGameOver || _inMainMenu || piece == null || !gridManager.CanPlace(piece.Shape, originCol, originRow))
             {
                 return;
             }
@@ -235,8 +440,7 @@ namespace JellyBlockBlast.Gameplay
                 holdSlotManager.ConsumeHeldPiece();
             }
 
-            int placementPoints = piece.Shape.Cells.Length * 10;
-            AddScore(placementPoints);
+            AddScore(piece.Shape.Cells.Length * 10);
 
             // 2. Evaluate completed rows & columns
             gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
@@ -248,7 +452,6 @@ namespace JellyBlockBlast.Gameplay
             {
                 Vector3 centerWorld = ComputeCellsCenterWorld(_placedCellsBuffer);
 
-                // 3. Resolve line clears, Bomb/Lightning chain reactions, and new special spawns
                 ClearResolutionResult clearResult = specialBlockResolver.ResolveClears(
                     gridManager,
                     _completedRowsBuffer,
@@ -257,113 +460,32 @@ namespace JellyBlockBlast.Gameplay
                     piece.ColorIndex,
                     newCombo);
 
-                int lineMultiplier = linesCleared >= 2 ? linesCleared : 1;
-                int comboMultiplier = Mathf.Max(1, newCombo);
-                int clearPoints = (linesCleared * 100 * lineMultiplier + clearResult.SpecialExtraCells * 25) * comboMultiplier;
-                AddScore(clearPoints);
+                ProcessClearRewardsAndFeedback(clearResult, centerWorld, newCombo, showComboPopup);
+            }
 
-                // Award Gold from line clears, combos, and specials
-                int goldEarned = linesCleared * 5
-                    + (linesCleared >= 2 ? 10 : 0)
-                    + (newCombo >= 2 ? newCombo * 5 : 0)
-                    + clearResult.TriggeredSpecials.Count * 12;
-
-                _goldEarnedThisRun += goldEarned;
-                saveManager.AddGold(goldEarned);
-
-                // Juicy floating popups, celebratory callouts, burst & micro screen shake
-                hudUI.ShowPopupAtWorld($"+{clearPoints}", Color.white, centerWorld, fontSize: 46, yOffset: 8f);
-
-                if (linesCleared >= 2)
+            // 3. Level Mode: update objectives & check Victory BEFORE ticking Countdown Bombs
+            if (_currentMode == GameMode.Level)
+            {
+                hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
+                if (levelController.AreObjectivesComplete(_score, gridManager))
                 {
-                    string praiseText;
-                    Color praiseColor;
-                    int praiseSize;
+                    TriggerLevelVictory();
+                    return;
+                }
 
-                    if (linesCleared >= 4)
+                // Tick remaining Countdown Bombs by 1 move
+                if (gridManager.TickCountdownBombs(_explodedBombsBuffer))
+                {
+                    for (int i = 0; i < _explodedBombsBuffer.Count; i++)
                     {
-                        praiseText = "UNBELIEVABLE!";
-                        praiseColor = new Color(0.42f, 0.96f, 1.0f, 1f);
-                        praiseSize = 70;
+                        Vector3 pos = gridManager.GetCellWorldPosition(_explodedBombsBuffer[i].x, _explodedBombsBuffer[i].y);
+                        hudUI.SpawnBurstAtWorld(pos, new Color(1.0f, 0.30f, 0.18f, 1f), 18);
+                        hudUI.ShowPopupAtWorld("BOOM!", new Color(1.0f, 0.25f, 0.25f, 1f), pos, fontSize: 64);
                     }
-                    else if (linesCleared == 3)
-                    {
-                        praiseText = "AMAZING!";
-                        praiseColor = new Color(1.0f, 0.45f, 0.85f, 1f);
-                        praiseSize = 64;
-                    }
-                    else
-                    {
-                        praiseText = "GREAT!";
-                        praiseColor = new Color(1.0f, 0.78f, 0.22f, 1f);
-                        praiseSize = 58;
-                    }
-
-                    hudUI.ShowPopupAtWorld(praiseText, praiseColor, centerWorld, fontSize: praiseSize, yOffset: 72f);
-                    hudUI.SpawnBurstAtWorld(centerWorld, praiseColor, 14 + linesCleared * 6);
+                    hudUI.TriggerBoardShake(26f, 0.28f);
+                    TriggerLevelFailure("COUNTDOWN BOMB EXPLODED!");
+                    return;
                 }
-
-                if (showComboPopup)
-                {
-                    Color comboColor = newCombo >= 4
-                        ? new Color(0.45f, 0.95f, 1.0f, 1f)
-                        : new Color(1.0f, 0.85f, 0.22f, 1f);
-                    float comboOffsetY = linesCleared >= 2 ? 138f : 76f;
-                    hudUI.ShowPopupAtWorld($"COMBO x{newCombo}!", comboColor, centerWorld, fontSize: 58, yOffset: comboOffsetY);
-                }
-
-                for (int i = 0; i < clearResult.TriggeredSpecials.Count; i++)
-                {
-                    SpecialEventInfo ev = clearResult.TriggeredSpecials[i];
-                    Vector3 pos = gridManager.GetCellWorldPosition(ev.Cell.x, ev.Cell.y);
-                    if (ev.Type == SpecialBlockType.Bomb)
-                    {
-                        hudUI.ShowPopupAtWorld("BOMB BOOM!", activeSkin.bombGlowColor, pos, fontSize: 52, yOffset: 30f);
-                    }
-                    else if (ev.Type == SpecialBlockType.Lightning)
-                    {
-                        hudUI.ShowPopupAtWorld("LIGHTNING ZAP!", activeSkin.lightningGlowColor, pos, fontSize: 52, yOffset: 30f);
-                    }
-                }
-
-                for (int i = 0; i < clearResult.SpawnedSpecials.Count; i++)
-                {
-                    SpecialEventInfo ev = clearResult.SpawnedSpecials[i];
-                    Vector3 pos = gridManager.GetCellWorldPosition(ev.Cell.x, ev.Cell.y);
-                    string label = ev.Type == SpecialBlockType.Bomb ? "+ BOMB BLOCK!" : "+ LIGHTNING BLOCK!";
-                    Color color = ev.Type == SpecialBlockType.Bomb ? activeSkin.bombGlowColor : activeSkin.lightningGlowColor;
-                    hudUI.ShowPopupAtWorld(label, color, pos, fontSize: 40, yOffset: -42f);
-                }
-
-                if (goldEarned > 0)
-                {
-                    hudUI.ShowPopupAtWorld($"+{goldEarned} GOLD", activeTheme.goldTextColor, centerWorld, fontSize: 34, yOffset: -86f);
-                }
-
-                float shakeStrength;
-                float shakeDuration;
-                if (linesCleared >= 4)
-                {
-                    shakeStrength = 26f;
-                    shakeDuration = 0.28f;
-                }
-                else if (linesCleared == 3)
-                {
-                    shakeStrength = 21f;
-                    shakeDuration = 0.24f;
-                }
-                else if (linesCleared == 2 || clearResult.TriggeredSpecials.Count > 0)
-                {
-                    shakeStrength = 16f;
-                    shakeDuration = 0.21f;
-                }
-                else
-                {
-                    shakeStrength = 6f;
-                    shakeDuration = 0.14f;
-                }
-
-                hudUI.TriggerBoardShake(shakeStrength, shakeDuration);
             }
 
             // 4. Spawn a fresh wave of 3 pieces if tray is empty
@@ -378,13 +500,242 @@ namespace JellyBlockBlast.Gameplay
 
             holdSlotManager.RefreshVisual();
 
-            // 5. Evaluate Game Over
+            // 5. Evaluate Game Over / Level Failed
             CheckForGameOver();
+        }
+
+        private void ProcessClearRewardsAndFeedback(
+            ClearResolutionResult clearResult,
+            Vector3 centerWorld,
+            int newCombo,
+            bool showComboPopup)
+        {
+            int linesCleared = clearResult.LinesCleared;
+            CellClearSummary summary = clearResult.ClearSummary;
+
+            if (_currentMode == GameMode.Level && summary.GemsCollected > 0)
+            {
+                levelController.RecordClearedGems(summary.GemsCollected);
+            }
+
+            int lineMultiplier = linesCleared >= 2 ? linesCleared : 1;
+            int comboMultiplier = Mathf.Max(1, newCombo);
+            int clearPoints = (linesCleared * 100 * lineMultiplier
+                + clearResult.SpecialExtraCells * 25
+                + summary.CountdownBombsDefused * 150
+                + summary.GemsCollected * 50
+                + summary.IceBroken * 40) * comboMultiplier;
+
+            if (clearPoints > 0)
+            {
+                AddScore(clearPoints);
+            }
+
+            int goldEarned = linesCleared * 5
+                + (linesCleared >= 2 ? 10 : 0)
+                + (newCombo >= 2 ? newCombo * 5 : 0)
+                + clearResult.TriggeredSpecials.Count * 12
+                + summary.CountdownBombsDefused * 15;
+
+            if (goldEarned > 0)
+            {
+                _goldEarnedThisRun += goldEarned;
+                saveManager.AddGold(goldEarned);
+            }
+
+            if (clearPoints > 0)
+            {
+                hudUI.ShowPopupAtWorld($"+{clearPoints}", Color.white, centerWorld, fontSize: 46, yOffset: 8f);
+            }
+
+            if (summary.CountdownBombsDefused > 0)
+            {
+                hudUI.ShowPopupAtWorld("BOMB DEFUSED!", new Color(0.42f, 0.96f, 0.62f, 1f), centerWorld, fontSize: 48, yOffset: -36f);
+            }
+            else if (summary.GemsCollected > 0)
+            {
+                hudUI.ShowPopupAtWorld($"+{summary.GemsCollected} GEM{(summary.GemsCollected > 1 ? "S" : "")}!", new Color(0.48f, 0.96f, 1.0f, 1f), centerWorld, fontSize: 44, yOffset: -36f);
+            }
+
+            if (linesCleared >= 2)
+            {
+                string praiseText;
+                Color praiseColor;
+                int praiseSize;
+
+                if (linesCleared >= 4)
+                {
+                    praiseText = "UNBELIEVABLE!";
+                    praiseColor = new Color(0.42f, 0.96f, 1.0f, 1f);
+                    praiseSize = 70;
+                }
+                else if (linesCleared == 3)
+                {
+                    praiseText = "AMAZING!";
+                    praiseColor = new Color(1.0f, 0.45f, 0.85f, 1f);
+                    praiseSize = 64;
+                }
+                else
+                {
+                    praiseText = "GREAT!";
+                    praiseColor = new Color(1.0f, 0.78f, 0.22f, 1f);
+                    praiseSize = 58;
+                }
+
+                hudUI.ShowPopupAtWorld(praiseText, praiseColor, centerWorld, fontSize: praiseSize, yOffset: 72f);
+                hudUI.SpawnBurstAtWorld(centerWorld, praiseColor, 14 + linesCleared * 6);
+            }
+
+            if (showComboPopup)
+            {
+                Color comboColor = newCombo >= 4
+                    ? new Color(0.45f, 0.95f, 1.0f, 1f)
+                    : new Color(1.0f, 0.85f, 0.22f, 1f);
+                float comboOffsetY = linesCleared >= 2 ? 138f : 76f;
+                hudUI.ShowPopupAtWorld($"COMBO x{newCombo}!", comboColor, centerWorld, fontSize: 58, yOffset: comboOffsetY);
+            }
+
+            for (int i = 0; i < clearResult.TriggeredSpecials.Count; i++)
+            {
+                SpecialEventInfo ev = clearResult.TriggeredSpecials[i];
+                Vector3 pos = gridManager.GetCellWorldPosition(ev.Cell.x, ev.Cell.y);
+                if (ev.Type == SpecialBlockType.Bomb)
+                {
+                    hudUI.ShowPopupAtWorld("BOMB BOOM!", activeSkin.bombGlowColor, pos, fontSize: 52, yOffset: 30f);
+                }
+                else if (ev.Type == SpecialBlockType.Lightning)
+                {
+                    hudUI.ShowPopupAtWorld("LIGHTNING ZAP!", activeSkin.lightningGlowColor, pos, fontSize: 52, yOffset: 30f);
+                }
+            }
+
+            for (int i = 0; i < clearResult.SpawnedSpecials.Count; i++)
+            {
+                SpecialEventInfo ev = clearResult.SpawnedSpecials[i];
+                Vector3 pos = gridManager.GetCellWorldPosition(ev.Cell.x, ev.Cell.y);
+                string label = ev.Type == SpecialBlockType.Bomb ? "+ BOMB BLOCK!" : "+ LIGHTNING BLOCK!";
+                Color color = ev.Type == SpecialBlockType.Bomb ? activeSkin.bombGlowColor : activeSkin.lightningGlowColor;
+                hudUI.ShowPopupAtWorld(label, color, pos, fontSize: 40, yOffset: -42f);
+            }
+
+            if (goldEarned > 0)
+            {
+                hudUI.ShowPopupAtWorld($"+{goldEarned} GOLD", activeTheme.goldTextColor, centerWorld, fontSize: 34, yOffset: -86f);
+            }
+
+            float shakeStrength = linesCleared >= 4 ? 26f
+                : (linesCleared == 3 ? 21f
+                : (linesCleared == 2 || clearResult.TriggeredSpecials.Count > 0 ? 16f : 6f));
+            float shakeDuration = linesCleared >= 3 ? 0.25f : (linesCleared == 2 ? 0.21f : 0.14f);
+            hudUI.TriggerBoardShake(shakeStrength, shakeDuration);
+        }
+
+        public bool ExecuteHammerAtCell(int col, int row)
+        {
+            if (_isGameOver || _inMainMenu || gridManager == null)
+            {
+                return false;
+            }
+
+            // Ensure there is at least 1 occupied cell in the 3x3 target zone before spending booster
+            bool hasTarget = false;
+            for (int dr = -1; dr <= 1 && !hasTarget; dr++)
+            {
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    if (gridManager.IsOccupied(col + dc, row + dr))
+                    {
+                        hasTarget = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hasTarget)
+            {
+                Vector3 tapWorld = gridManager.GetCellWorldPosition(col, row);
+                hudUI.ShowPopupAtWorld("TAP BLOCKS TO SMASH!", new Color(1f, 0.78f, 0.35f, 1f), tapWorld, fontSize: 38);
+                return false;
+            }
+
+            if (!boosterManager.TryConsumeHammerCost())
+            {
+                return false;
+            }
+
+            Vector3 centerWorld = gridManager.GetCellWorldPosition(col, row);
+            ClearResolutionResult smashRes = specialBlockResolver.ResolveHammerSmash(gridManager, col, row);
+
+            hudUI.ShowPopupAtWorld("HAMMER SMASH!", new Color(1.0f, 0.62f, 0.24f, 1f), centerWorld, fontSize: 54, yOffset: 54f);
+            hudUI.SpawnBurstAtWorld(centerWorld, new Color(1.0f, 0.78f, 0.30f, 1f), 20);
+            hudUI.TriggerBoardShake(20f, 0.22f);
+
+            int smashScore = smashRes.ClearSummary.BlocksDestroyed * 25
+                + smashRes.ClearSummary.IceCracked * 20
+                + smashRes.ClearSummary.IceBroken * 40
+                + smashRes.ClearSummary.GemsCollected * 50
+                + smashRes.ClearSummary.CountdownBombsDefused * 150;
+
+            if (smashScore > 0) AddScore(smashScore);
+
+            if (_currentMode == GameMode.Level)
+            {
+                if (smashRes.ClearSummary.GemsCollected > 0)
+                {
+                    levelController.RecordClearedGems(smashRes.ClearSummary.GemsCollected);
+                }
+
+                hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
+                if (levelController.AreObjectivesComplete(_score, gridManager))
+                {
+                    TriggerLevelVictory();
+                    return true;
+                }
+            }
+
+            blockSpawner.RefreshVisuals();
+            holdSlotManager.RefreshVisual();
+            return true;
+        }
+
+        private void HandleHammerCellSelected(int col, int row)
+        {
+            ExecuteHammerAtCell(col, row);
+        }
+
+        private void HandlePieceRotated()
+        {
+            Vector3 center = gridManager.GridAreaRect.position;
+            hudUI.ShowPopupAtWorld("ROTATED 90°!", new Color(0.42f, 0.92f, 1.0f, 1f), center, fontSize: 44);
+        }
+
+        private void HandleTrayRefreshed()
+        {
+            Vector3 center = gridManager.GridAreaRect.position;
+            hudUI.ShowPopupAtWorld("TRAY REFRESHED!", new Color(0.42f, 0.96f, 0.64f, 1f), center, fontSize: 44);
+        }
+
+        private void HandleBoostersChanged()
+        {
+            hudUI?.RefreshBoosterButtons(boosterManager, saveManager.Data.gold);
+        }
+
+        private void HandleBoosterTargetingChanged(BoosterTargetingMode mode)
+        {
+            hudUI?.SetTargetingMode(mode);
+        }
+
+        private void HandleBoosterFeedback(string message)
+        {
+            if (gridManager != null)
+            {
+                hudUI.ShowPopupAtWorld(message, new Color(1.0f, 0.78f, 0.28f, 1f), gridManager.GridAreaRect.position, fontSize: 42);
+            }
         }
 
         private void HandleTrayPieceDroppedOnHold(int traySlotIndex)
         {
-            if (_isGameOver)
+            if (_isGameOver || _inMainMenu)
             {
                 return;
             }
@@ -424,10 +775,46 @@ namespace JellyBlockBlast.Gameplay
             _score += delta;
             hudUI.SetScore(_score, instant: false);
 
-            if (saveManager.TryUpdateHighScore(_score))
+            if (_currentMode == GameMode.Endless && saveManager.TryUpdateHighScore(_score))
             {
                 _beatBestThisRun = true;
             }
+        }
+
+        private void TriggerLevelVictory()
+        {
+            _isGameOver = true;
+            boosterManager.CancelTargeting();
+            dragController.SetEnabled(false);
+
+            int starsEarned = levelController.CalculateStars(_score);
+            int goldReward = levelController.CurrentLevel != null ? levelController.CurrentLevel.goldReward : 40;
+            int newStars = saveManager.RecordLevelVictory(_currentLevelNumber, starsEarned, goldReward, levelController.TotalLevels);
+
+            bool hasNext = _currentLevelNumber < levelController.TotalLevels;
+            int nextLevel = hasNext ? _currentLevelNumber + 1 : _currentLevelNumber;
+
+            levelResultUI.ShowVictory(
+                _currentLevelNumber,
+                starsEarned,
+                _score,
+                goldReward,
+                newStars,
+                hasNext,
+                () => StartLevelMode(nextLevel));
+        }
+
+        private void TriggerLevelFailure(string reason)
+        {
+            _isGameOver = true;
+            boosterManager.CancelTargeting();
+            dragController.SetEnabled(false);
+
+            levelResultUI.ShowFailure(
+                _currentLevelNumber,
+                reason,
+                _score,
+                () => StartLevelMode(_currentLevelNumber));
         }
 
         private void CheckForGameOver()
@@ -442,13 +829,19 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
-            // If hold slot is empty and only 1 tray piece remains, player can stash it to draw a fresh 3-piece wave
             if (!holdSlotManager.HasPiece && blockSpawner.RemainingCount == 1)
             {
                 return;
             }
 
+            if (_currentMode == GameMode.Level)
+            {
+                TriggerLevelFailure("NO MOVES LEFT");
+                return;
+            }
+
             _isGameOver = true;
+            boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
             gameOverUI.Show(_score, saveManager.Data.highScore, _goldEarnedThisRun, _beatBestThisRun);
         }
@@ -480,12 +873,23 @@ namespace JellyBlockBlast.Gameplay
 
         private void HandleGoldChanged(int totalGold)
         {
-            hudUI.SetGold(totalGold, animate: true);
+            hudUI.SetGold(totalGold, animate: !_inMainMenu);
+            hudUI.RefreshBoosterButtons(boosterManager, totalGold);
+            mainMenuUI?.Refresh(saveManager);
+            if (shopUI != null && shopUI.IsVisible)
+            {
+                shopUI.Refresh();
+            }
         }
 
         private void HandleHighScoreChanged(int bestScore)
         {
             hudUI.SetBestScore(bestScore);
+        }
+
+        private void HandleStarsChanged(int totalStars)
+        {
+            mainMenuUI?.Refresh(saveManager);
         }
 
         private void HandleLayoutUpdated()
