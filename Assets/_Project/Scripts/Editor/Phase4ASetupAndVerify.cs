@@ -33,7 +33,7 @@ namespace JellyBlockBlast.EditorTools
             var hudTopRow = hudContainer.Find("HudTopRow") as RectTransform;
             if (hudTopRow != null)
             {
-                hudTopRow.anchorMin = new Vector2(0f, 0.46f);
+                hudTopRow.anchorMin = new Vector2(0f, 0.50f);
                 hudTopRow.anchorMax = new Vector2(1f, 1.00f);
                 hudTopRow.offsetMin = Vector2.zero;
                 hudTopRow.offsetMax = Vector2.zero;
@@ -51,8 +51,8 @@ namespace JellyBlockBlast.EditorTools
             var comboBadge = hudContainer.Find("ComboBadge") as RectTransform;
             if (comboBadge != null)
             {
-                comboBadge.anchorMin = new Vector2(0.16f, 0.00f);
-                comboBadge.anchorMax = new Vector2(0.84f, 0.21f);
+                comboBadge.anchorMin = new Vector2(0.64f, 0.25f);
+                comboBadge.anchorMax = new Vector2(0.99f, 0.46f);
                 comboBadge.offsetMin = Vector2.zero;
                 comboBadge.offsetMax = Vector2.zero;
             }
@@ -60,12 +60,12 @@ namespace JellyBlockBlast.EditorTools
             DestroyChild(hudContainer, "FeverMeterBar");
             DestroyChild(boardContainer, "FeverBoardGlow");
 
-            // Fever Meter Bar (Tier 2: 0.24..0.43)
+            // Fever Meter Bar (Middle Band Left: X 0.01..0.62, Y 0.25..0.46)
             var feverTrackGo = new GameObject("FeverMeterBar", typeof(RectTransform), typeof(Image));
             feverTrackGo.transform.SetParent(hudContainer, false);
             var feverTrackRt = feverTrackGo.GetComponent<RectTransform>();
-            feverTrackRt.anchorMin = new Vector2(0.01f, 0.24f);
-            feverTrackRt.anchorMax = new Vector2(0.99f, 0.43f);
+            feverTrackRt.anchorMin = new Vector2(0.01f, 0.25f);
+            feverTrackRt.anchorMax = new Vector2(0.62f, 0.46f);
             feverTrackRt.offsetMin = Vector2.zero;
             feverTrackRt.offsetMax = Vector2.zero;
             var trackBg = feverTrackGo.GetComponent<Image>();
@@ -124,8 +124,8 @@ namespace JellyBlockBlast.EditorTools
             var glowRt = glowGo.GetComponent<RectTransform>();
             glowRt.anchorMin = Vector2.zero;
             glowRt.anchorMax = Vector2.one;
-            glowRt.offsetMin = new Vector2(-10f, -10f);
-            glowRt.offsetMax = new Vector2(10f, 10f);
+            glowRt.offsetMin = new Vector2(-7f, -7f);
+            glowRt.offsetMax = new Vector2(7f, 7f);
             var glowImg = glowGo.GetComponent<Image>();
             glowImg.sprite = panelSprite;
             glowImg.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;

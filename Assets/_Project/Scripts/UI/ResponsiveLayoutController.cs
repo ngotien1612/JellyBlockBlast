@@ -148,6 +148,12 @@ namespace JellyBlockBlast.UI
             OnLayoutUpdated?.Invoke();
         }
 
+        private static float SafeClamp(float avail, float preferredMin, float max)
+        {
+            float safeAvail = Mathf.Max(120f, avail);
+            return Mathf.Clamp(safeAvail, Mathf.Min(preferredMin, safeAvail), max);
+        }
+
         private void ApplyModalResponsiveSizing(float w, float h)
         {
             Vector2 safeSize = new Vector2(w, h);
@@ -156,49 +162,50 @@ namespace JellyBlockBlast.UI
 
             if (shopCardRect != null)
             {
-                float sw = Mathf.Clamp(w - 40f, 520f, 700f);
-                float sh = Mathf.Clamp(h - 48f, 620f, 720f);
+                float sw = SafeClamp(w - 40f, 520f, 700f);
+                float sh = SafeClamp(h - 48f, 620f, 720f);
                 shopCardRect.sizeDelta = new Vector2(sw, sh);
             }
 
             if (menuCardRect != null)
             {
-                float mw = IsLandscape ? Mathf.Clamp(w - 140f, 640f, 820f) : Mathf.Clamp(w - 40f, 520f, 700f);
-                float mh = IsLandscape ? Mathf.Clamp(h - 44f, 580f, 700f) : Mathf.Clamp(h - 48f, 660f, 780f);
-                menuCardRect.sizeDelta = new Vector2(mw, mh);
+                float sw = IsLandscape ? SafeClamp(w - 140f, 640f, 820f) : SafeClamp(w - 40f, 520f, 700f);
+                float sh = IsLandscape ? SafeClamp(h - 44f, 580f, 700f) : SafeClamp(h - 48f, 660f, 780f);
+                menuCardRect.sizeDelta = new Vector2(sw, sh);
             }
         }
 
         private void ApplyPortraitOrSquareLayout(float w, float h)
         {
             float pad = Mathf.Clamp(Mathf.Min(w, h) * 0.026f, 14f, 30f);
-            float gap = Mathf.Clamp(pad * 0.68f, 10f, 18f);
+            float gap = Mathf.Clamp(pad * 0.72f, 14f, 20f);
             float usableW = w - pad * 2f;
 
-            // Top HUD bar (Nav + Score/Best/Gold + Level Objective / Combo strip)
-            float hudH = Mathf.Clamp(h * 0.135f, 134f, 192f);
-            SetBoxFromTopLeft(hudContainer, w, h, pad, pad, usableW, hudH);
+            // 3-band HUD bar (Top Nav+Stats, Middle Fever+Combo, Bottom Objective)
+            float hudH = Mathf.Clamp(h * 0.155f, 152f, 214f);
+            float dockH = Mathf.Clamp(h * 0.185f, 162f, 245f);
+            float boosterH = Mathf.Clamp(h * 0.060f, 64f, 82f);
 
-            // Bottom Dock: Hold Slot (left) + 3-Piece Tray (right)
-            float dockH = Mathf.Clamp(h * 0.190f, 168f, 255f);
             float dockTopY = h - pad - dockH;
-
-            float holdW = Mathf.Clamp(usableW * 0.245f, 140f, 210f);
-            float trayW = usableW - holdW - gap;
-
-            SetBoxFromTopLeft(holdContainer, w, h, pad, dockTopY, holdW, dockH);
-            SetBoxFromTopLeft(trayContainer, w, h, pad + holdW + gap, dockTopY, trayW, dockH);
-
-            // 3-Button Booster Bar directly above Bottom Dock
-            float boosterH = Mathf.Clamp(h * 0.062f, 66f, 84f);
             float boosterTopY = dockTopY - gap - boosterH;
-            SetBoxFromTopLeft(boosterContainer, w, h, pad, boosterTopY, usableW, boosterH);
 
-            // Centered 8x8 Square Board strictly between Top HUD and Booster Bar
+            // Compute centered 8x8 Square Board FIRST so iPad/Square content column aligns cohesively
             float midTop = pad + hudH + gap;
             float midBottom = boosterTopY - gap;
             float availBoardH = Mathf.Max(120f, midBottom - midTop);
             float boardSize = Mathf.Min(usableW, availBoardH);
+
+            float contentW = Mathf.Min(usableW, boardSize + 140f);
+            float contentX = (w - contentW) * 0.5f;
+
+            SetBoxFromTopLeft(hudContainer, w, h, contentX, pad, contentW, hudH);
+
+            float holdW = Mathf.Clamp(contentW * 0.245f, 136f, 210f);
+            float trayW = contentW - holdW - gap;
+
+            SetBoxFromTopLeft(holdContainer, w, h, contentX, dockTopY, holdW, dockH);
+            SetBoxFromTopLeft(trayContainer, w, h, contentX + holdW + gap, dockTopY, trayW, dockH);
+            SetBoxFromTopLeft(boosterContainer, w, h, contentX, boosterTopY, contentW, boosterH);
 
             float boardX = (w - boardSize) * 0.5f;
             float boardY = midTop + (availBoardH - boardSize) * 0.5f;
@@ -208,24 +215,37 @@ namespace JellyBlockBlast.UI
         private void ApplyLandscapeLayout(float w, float h)
         {
             float pad = Mathf.Clamp(Mathf.Min(w, h) * 0.030f, 16f, 32f);
-            float gap = Mathf.Clamp(pad * 0.72f, 12f, 20f);
+            float gap = Mathf.Clamp(pad * 0.72f, 14f, 20f);
             float usableH = h - pad * 2f;
 
-            // Left/Center: 8x8 Square Board
-            float leftRegionW = (w - pad * 2f - gap) * 0.53f;
-            float boardSize = Mathf.Min(leftRegionW, usableH);
+            // Left/Center: 8x8 Square Board (with clean margin for Fever glow border)
+            float leftRegionW = (w - pad * 2f - gap) * 0.52f;
+            float boardSize = Mathf.Min(leftRegionW - 6f, usableH - 6f);
             float boardX = pad + (leftRegionW - boardSize) * 0.5f;
             float boardY = pad + (usableH - boardSize) * 0.5f;
             SetBoxFromTopLeft(boardContainer, w, h, boardX, boardY, boardSize, boardSize);
 
             // Right Panel: HUD (top) -> Booster Bar -> Hold Slot -> 3-Piece Tray (bottom)
+            // Guarantee hudH + boosterH + holdH + trayH + gap * 3f <= usableH even on compact landscape phones
             float rightX = pad + leftRegionW + gap;
             float rightW = w - rightX - pad;
 
-            float hudH = Mathf.Clamp(usableH * 0.21f, 134f, 178f);
-            float boosterH = Mathf.Clamp(usableH * 0.11f, 66f, 82f);
-            float holdH = Mathf.Clamp(usableH * 0.22f, 136f, 180f);
-            float trayH = Mathf.Max(150f, usableH - hudH - boosterH - holdH - gap * 3f);
+            float hudH = Mathf.Clamp(usableH * 0.24f, 146f, 196f);
+            float boosterH = Mathf.Clamp(usableH * 0.105f, 62f, 80f);
+            float holdH = Mathf.Clamp(usableH * 0.21f, 124f, 172f);
+            float minTrayH = Mathf.Min(150f, usableH * 0.30f);
+
+            float topBudget = usableH - gap * 3f - minTrayH;
+            float topSum = hudH + boosterH + holdH;
+            if (topSum > topBudget && topSum > 1f)
+            {
+                float scale = Mathf.Clamp(topBudget / topSum, 0.50f, 1f);
+                hudH *= scale;
+                boosterH *= scale;
+                holdH *= scale;
+            }
+
+            float trayH = Mathf.Max(80f, usableH - hudH - boosterH - holdH - gap * 3f);
 
             float curY = pad;
             SetBoxFromTopLeft(hudContainer, w, h, rightX, curY, rightW, hudH);

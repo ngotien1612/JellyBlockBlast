@@ -67,8 +67,6 @@ namespace JellyBlockBlast.UI
         private float _goldPunchTimer;
         private bool _isFeverActive;
         private float _feverPulseTime;
-        private bool _hasObjectiveBanner;
-        private int _lastComboValue;
         private bool _isInitialized;
 
         public void SetReferences(
@@ -218,7 +216,7 @@ namespace JellyBlockBlast.UI
             Transform topRow = hudContainer.Find("HudTopRow");
             if (topRow is RectTransform topRt)
             {
-                topRt.anchorMin = new Vector2(0f, 0.46f);
+                topRt.anchorMin = new Vector2(0f, 0.50f);
                 topRt.anchorMax = new Vector2(1f, 1.00f);
             }
             if (objectiveBannerObj != null && objectiveBannerObj.transform is RectTransform objRt)
@@ -228,15 +226,15 @@ namespace JellyBlockBlast.UI
             }
             if (comboBadgeRect != null)
             {
-                comboBadgeRect.anchorMin = new Vector2(0.16f, 0.00f);
-                comboBadgeRect.anchorMax = new Vector2(0.84f, 0.21f);
+                comboBadgeRect.anchorMin = new Vector2(0.64f, 0.25f);
+                comboBadgeRect.anchorMax = new Vector2(0.99f, 0.46f);
             }
 
             var trackGo = new GameObject("FeverMeterBar", typeof(RectTransform), typeof(Image));
             trackGo.transform.SetParent(hudContainer, false);
             var trackRt = trackGo.GetComponent<RectTransform>();
-            trackRt.anchorMin = new Vector2(0.01f, 0.24f);
-            trackRt.anchorMax = new Vector2(0.99f, 0.43f);
+            trackRt.anchorMin = new Vector2(0.01f, 0.25f);
+            trackRt.anchorMax = new Vector2(0.62f, 0.46f);
             trackRt.offsetMin = Vector2.zero;
             trackRt.offsetMax = Vector2.zero;
             var trackImg = trackGo.GetComponent<Image>();
@@ -295,8 +293,8 @@ namespace JellyBlockBlast.UI
                 var glowRt = glowGo.GetComponent<RectTransform>();
                 glowRt.anchorMin = Vector2.zero;
                 glowRt.anchorMax = Vector2.one;
-                glowRt.offsetMin = new Vector2(-10f, -10f);
-                glowRt.offsetMax = new Vector2(10f, 10f);
+                glowRt.offsetMin = new Vector2(-7f, -7f);
+                glowRt.offsetMax = new Vector2(7f, 7f);
                 feverBoardGlowImage = glowGo.GetComponent<Image>();
                 feverBoardGlowImage.sprite = panelSprite;
                 feverBoardGlowImage.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
@@ -406,18 +404,14 @@ namespace JellyBlockBlast.UI
 
         public void SetLevelObjectiveText(string objectiveText)
         {
-            _hasObjectiveBanner = !string.IsNullOrEmpty(objectiveText);
+            bool hasObj = !string.IsNullOrEmpty(objectiveText);
             if (objectiveBannerObj != null)
             {
-                objectiveBannerObj.SetActive(_hasObjectiveBanner);
+                objectiveBannerObj.SetActive(hasObj);
             }
-            if (objectiveBannerText != null && _hasObjectiveBanner)
+            if (objectiveBannerText != null && hasObj)
             {
                 objectiveBannerText.text = objectiveText;
-            }
-            if (comboBadgeRect != null)
-            {
-                comboBadgeRect.gameObject.SetActive(!_hasObjectiveBanner && _lastComboValue >= 1);
             }
         }
 
@@ -511,13 +505,12 @@ namespace JellyBlockBlast.UI
 
         public void SetComboState(int combo, int graceMovesRemaining)
         {
-            _lastComboValue = combo;
             if (comboBadgeRect == null)
             {
                 return;
             }
 
-            bool active = combo >= 1 && !_hasObjectiveBanner;
+            bool active = combo >= 1;
             comboBadgeRect.gameObject.SetActive(active);
             if (!active)
             {

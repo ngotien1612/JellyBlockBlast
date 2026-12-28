@@ -212,8 +212,10 @@ namespace JellyBlockBlast.UI
         public void ApplyResponsiveLayout(Vector2 safeRootSize)
         {
             if (cardRect == null) return;
-            float cw = Mathf.Clamp(safeRootSize.x - 48f, 440f, 560f);
-            float ch = Mathf.Clamp(safeRootSize.y - 60f, 480f, 560f);
+            float availW = Mathf.Max(120f, safeRootSize.x - 48f);
+            float availH = Mathf.Max(120f, safeRootSize.y - 60f);
+            float cw = Mathf.Clamp(availW, Mathf.Min(440f, availW), 560f);
+            float ch = Mathf.Clamp(availH, Mathf.Min(480f, availH), 560f);
             cardRect.sizeDelta = new Vector2(cw, ch);
         }
 

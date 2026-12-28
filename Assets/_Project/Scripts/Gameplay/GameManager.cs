@@ -46,6 +46,8 @@ namespace JellyBlockBlast.Gameplay
         public const int DailyGoldReward = 150;
         public const int DailyBonusStars = 2;
 
+        private static readonly WaitForSeconds CascadeStepWait = new WaitForSeconds(0.22f);
+
         private readonly List<Vector2Int> _placedCellsBuffer = new List<Vector2Int>(9);
         private readonly List<int> _completedRowsBuffer = new List<int>(GridManager.GridSize);
         private readonly List<int> _completedColsBuffer = new List<int>(GridManager.GridSize);
@@ -62,6 +64,7 @@ namespace JellyBlockBlast.Gameplay
         private bool _dailyWonThisRun;
         private bool _isGravityCascading;
         private Coroutine _gravityCascadeCoroutine;
+        private System.Random _dailySplashRng;
 
         public int Score => _score;
         public GameMode CurrentMode => _currentMode;
@@ -219,9 +222,24 @@ namespace JellyBlockBlast.Gameplay
                 RestartGame,
                 ShowMainMenu,
                 OpenShop,
-                () => { audioManager?.PlayBoosterClick(); boosterManager.OnRotateButtonClicked(); },
-                () => { audioManager?.PlayBoosterClick(); boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo); },
-                () => { audioManager?.PlayBoosterClick(); boosterManager.OnHammerButtonClicked(); },
+                () =>
+                {
+                    if (_isGameOver || _inMainMenu || _isGravityCascading) return;
+                    audioManager?.PlayBoosterClick();
+                    boosterManager.OnRotateButtonClicked();
+                },
+                () =>
+                {
+                    if (_isGameOver || _inMainMenu || _isGravityCascading) return;
+                    audioManager?.PlayBoosterClick();
+                    boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo);
+                },
+                () =>
+                {
+                    if (_isGameOver || _inMainMenu || _isGravityCascading) return;
+                    audioManager?.PlayBoosterClick();
+                    boosterManager.OnHammerButtonClicked();
+                },
                 () => { audioManager?.PlayBoosterClick(); boosterManager.CancelTargeting(); },
                 OpenSettings);
 
@@ -463,7 +481,7 @@ namespace JellyBlockBlast.Gameplay
         private void HandleModalOverlayClosed()
         {
             saveManager?.FlushIfDirty();
-            if (!_inMainMenu && !_isGameOver)
+            if (!_inMainMenu && !_isGameOver && !_isGravityCascading)
             {
                 dragController?.SetEnabled(true);
             }
@@ -525,6 +543,7 @@ namespace JellyBlockBlast.Gameplay
 
             if (_currentMode == GameMode.Level)
             {
+                _dailySplashRng = null;
                 blockSpawner.SetDeterministicSeed(null);
                 levelController.SetupLevel(_currentLevelNumber, gridManager);
                 hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(0, gridManager));
@@ -533,6 +552,7 @@ namespace JellyBlockBlast.Gameplay
             else if (_currentMode == GameMode.DailyChallenge)
             {
                 int todaySeed = SaveManager.GetTodaySeed();
+                _dailySplashRng = new System.Random(todaySeed ^ 0x2F7B41D3);
                 SetupDeterministicDailyBoard(todaySeed);
                 blockSpawner.SetDeterministicSeed(todaySeed);
                 hudUI.SetLevelObjectiveText(BuildDailyHudText());
@@ -540,6 +560,7 @@ namespace JellyBlockBlast.Gameplay
             }
             else if (_currentMode == GameMode.Gravity)
             {
+                _dailySplashRng = null;
                 blockSpawner.SetDeterministicSeed(null);
                 gridManager.ResetBoard();
                 hudUI.SetLevelObjectiveText("GRAVITY MODE  |  BLOCKS FALL & CASCADE!");
@@ -547,6 +568,7 @@ namespace JellyBlockBlast.Gameplay
             }
             else
             {
+                _dailySplashRng = null;
                 blockSpawner.SetDeterministicSeed(null);
                 gridManager.ResetBoard();
                 hudUI.SetLevelObjectiveText(string.Empty);
@@ -663,7 +685,7 @@ namespace JellyBlockBlast.Gameplay
                 // Fever Mode mini-splash: clears 2 random adjacent occupied cells (or cracks Ice)
                 if (feverActiveOnMove)
                 {
-                    int splashed = gridManager.TriggerFeverMiniSplash(_placedCellsBuffer, 2, out CellClearSummary splashSum);
+                    int splashed = gridManager.TriggerFeverMiniSplash(_placedCellsBuffer, 2, out CellClearSummary splashSum, _dailySplashRng);
                     if (splashed > 0)
                     {
                         if (splashSum.BossHits > 0) bossHitThisTurn = true;
@@ -791,7 +813,7 @@ namespace JellyBlockBlast.Gameplay
             int cascadeStep = 1;
             while (cascadeStep < 16)
             {
-                yield return new WaitForSeconds(0.22f);
+                yield return CascadeStepWait;
                 if (!ExecuteSingleGravityCascadeStep(cascadeStep, fallbackColorIndex, feverMult))
                 {
                     break;
@@ -1070,7 +1092,7 @@ namespace JellyBlockBlast.Gameplay
 
         public bool ExecuteHammerAtCell(int col, int row)
         {
-            if (_isGameOver || _inMainMenu || gridManager == null)
+            if (_isGameOver || _inMainMenu || _isGravityCascading || gridManager == null)
             {
                 return false;
             }
@@ -1137,6 +1159,14 @@ namespace JellyBlockBlast.Gameplay
             if (_currentMode == GameMode.Gravity)
             {
                 gridManager.ApplyGravityDownward();
+                gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
+                if (_completedRowsBuffer.Count + _completedColsBuffer.Count > 0)
+                {
+                    _isGravityCascading = true;
+                    dragController.SetEnabled(false);
+                    _gravityCascadeCoroutine = StartCoroutine(RunGravityCascadeRoutine(0, comboSystem.ActiveRewardMultiplier));
+                    return true;
+                }
             }
             else if (_currentMode == GameMode.DailyChallenge)
             {
@@ -1204,7 +1234,7 @@ namespace JellyBlockBlast.Gameplay
 
         private void HandleTrayPieceDroppedOnHold(int traySlotIndex)
         {
-            if (_isGameOver || _inMainMenu)
+            if (_isGameOver || _inMainMenu || _isGravityCascading)
             {
                 return;
             }

@@ -489,8 +489,13 @@ namespace JellyBlockBlast.Core
         /// <summary>
         /// Fever Mode mini-splash: clears up to 'maxTargets' random occupied cells adjacent to cleared cells
         /// (falling back to any remaining occupied board cells if none adjacent).
+        /// Supports an optional deterministic System.Random for Daily Challenge runs.
         /// </summary>
-        public int TriggerFeverMiniSplash(List<Vector2Int> anchorCells, int maxTargets, out CellClearSummary summary)
+        public int TriggerFeverMiniSplash(
+            List<Vector2Int> anchorCells,
+            int maxTargets,
+            out CellClearSummary summary,
+            System.Random deterministicRng = null)
         {
             summary = default;
             _splashCandidates.Clear();
@@ -527,7 +532,9 @@ namespace JellyBlockBlast.Core
             int pickCount = Mathf.Min(maxTargets, _splashCandidates.Count);
             for (int i = 0; i < pickCount; i++)
             {
-                int randIdx = UnityEngine.Random.Range(i, _splashCandidates.Count);
+                int randIdx = deterministicRng != null
+                    ? deterministicRng.Next(i, _splashCandidates.Count)
+                    : UnityEngine.Random.Range(i, _splashCandidates.Count);
                 Vector2Int chosen = _splashCandidates[randIdx];
                 _splashCandidates[randIdx] = _splashCandidates[i];
                 _splashCandidates[i] = chosen;

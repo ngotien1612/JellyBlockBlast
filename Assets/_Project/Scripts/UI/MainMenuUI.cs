@@ -286,7 +286,7 @@ namespace JellyBlockBlast.UI
                     }
                     if (levelNumberTexts != null && i < levelNumberTexts.Length && levelNumberTexts[i] != null)
                     {
-                        levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : $"🔒 {lvlNum}";
+                        levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : $"LVL {lvlNum}";
                         levelNumberTexts[i].color = unlocked ? Color.white : new Color(0.55f, 0.60f, 0.76f, 0.78f);
                     }
                     if (levelStarTexts != null && i < levelStarTexts.Length && levelStarTexts[i] != null)

@@ -369,6 +369,12 @@ namespace JellyBlockBlast.UI
             }
         }
 
+        private static float SafeClamp(float avail, float preferredMin, float max)
+        {
+            float safeAvail = Mathf.Max(120f, avail);
+            return Mathf.Clamp(safeAvail, Mathf.Min(preferredMin, safeAvail), max);
+        }
+
         public void ApplyResponsiveLayout(bool isLandscape, Vector2 safeRootSize)
         {
             if (cardRect == null || roomStageRect == null || itemsGridRect == null)
@@ -381,8 +387,8 @@ namespace JellyBlockBlast.UI
 
             if (!isLandscape)
             {
-                float cw = Mathf.Clamp(sw - 34f, 520f, 750f);
-                float ch = Mathf.Clamp(sh - 48f, 740f, 1080f);
+                float cw = SafeClamp(sw - 34f, 520f, 750f);
+                float ch = SafeClamp(sh - 48f, 740f, 1080f);
                 cardRect.sizeDelta = new Vector2(cw, ch);
 
                 // Vertical stack: Room Stage (top half) -> 2x3 Items Grid (bottom half)
@@ -400,8 +406,8 @@ namespace JellyBlockBlast.UI
             }
             else
             {
-                float cw = Mathf.Clamp(sw - 48f, 920f, 1280f);
-                float ch = Mathf.Clamp(sh - 40f, 620f, 740f);
+                float cw = SafeClamp(sw - 48f, 920f, 1280f);
+                float ch = SafeClamp(sh - 40f, 620f, 740f);
                 cardRect.sizeDelta = new Vector2(cw, ch);
 
                 // Side-by-side: Room Stage (Left 52%) + 2x3 Items Grid (Right 42%)
