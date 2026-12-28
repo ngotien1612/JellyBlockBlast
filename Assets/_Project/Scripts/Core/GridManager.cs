@@ -14,7 +14,10 @@ namespace JellyBlockBlast.Core
         public int IceHits;
         public bool HasGem;
         public int CountdownMoves;
+        public int BossHp;
         public BlockCellVisual Visual;
+
+        public bool IsBoss => BossHp > 0;
     }
 
     public struct CellClearSummary
@@ -24,6 +27,9 @@ namespace JellyBlockBlast.Core
         public int IceBroken;
         public int GemsCollected;
         public int CountdownBombsDefused;
+        public int BossHits;
+        public bool BossDefeated;
+        public Vector2Int LastBossHitCell;
     }
 
     public class GridManager : MonoBehaviour
@@ -57,8 +63,12 @@ namespace JellyBlockBlast.Core
         private readonly List<int> _previewCols = new List<int>(GridSize);
         private readonly List<Vector2Int> _splashCandidates = new List<Vector2Int>(64);
         private readonly List<Vector2Int> _splashChosen = new List<Vector2Int>(4);
+        private readonly List<Vector2Int> _bossHopCandidates = new List<Vector2Int>(4);
 
         private RectTransform _jellyConnectorsLayer;
+        private Texture2D _bossTexture;
+        private Sprite _bossSprite;
+        private int _bossMoveCounter;
 
         private ObjectPool<BlockCellVisual> _cellVisualPool;
         private BlockSkinSO _skin;
@@ -112,6 +122,11 @@ namespace JellyBlockBlast.Core
 
         private void BuildGridVisuals()
         {
+            if (_bossSprite == null)
+            {
+                BuildProceduralCatBossSprite();
+            }
+
             Sprite badgeSprite = _theme != null ? _theme.circleParticleSprite : null;
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _cellVisualPool = new ObjectPool<BlockCellVisual>(
@@ -243,7 +258,7 @@ namespace JellyBlockBlast.Core
                     if (_cells[c, r].Occupied && _cells[c, r].Visual != null && skin != null)
                     {
                         CellState st = _cells[c, r];
-                        st.Visual.ApplyAppearance(skin, theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, st.CountdownMoves);
+                        st.Visual.ApplyAppearance(skin, theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, st.CountdownMoves, st.BossHp, _bossSprite);
                     }
                 }
             }
@@ -393,6 +408,7 @@ namespace JellyBlockBlast.Core
                     Image conn = _hConnectors[c, r];
                     if (conn == null) continue;
                     bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
+                        && !_cells[c, r].IsBoss && !_cells[c + 1, r].IsBoss
                         && _cells[c, r].ColorIndex == _cells[c + 1, r].ColorIndex;
                     if (merge)
                     {
@@ -414,6 +430,7 @@ namespace JellyBlockBlast.Core
                     Image conn = _vConnectors[c, r];
                     if (conn == null) continue;
                     bool merge = _cells[c, r].Occupied && _cells[c, r + 1].Occupied
+                        && !_cells[c, r].IsBoss && !_cells[c, r + 1].IsBoss
                         && _cells[c, r].ColorIndex == _cells[c, r + 1].ColorIndex;
                     if (merge)
                     {
@@ -437,6 +454,8 @@ namespace JellyBlockBlast.Core
                     int ci = _cells[c, r].ColorIndex;
                     bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
                         && _cells[c, r + 1].Occupied && _cells[c + 1, r + 1].Occupied
+                        && !_cells[c, r].IsBoss && !_cells[c + 1, r].IsBoss
+                        && !_cells[c, r + 1].IsBoss && !_cells[c + 1, r + 1].IsBoss
                         && _cells[c + 1, r].ColorIndex == ci
                         && _cells[c, r + 1].ColorIndex == ci
                         && _cells[c + 1, r + 1].ColorIndex == ci;
@@ -867,7 +886,7 @@ namespace JellyBlockBlast.Core
             RefreshJellyConnectors();
         }
 
-        public void PlacePresetCell(int col, int row, int colorIndex, bool hasGem, int iceHits, int countdownMoves)
+        public void PlacePresetCell(int col, int row, int colorIndex, bool hasGem, int iceHits, int countdownMoves, int bossHp = 0)
         {
             if (!IsInBounds(col, row))
             {
@@ -880,8 +899,10 @@ namespace JellyBlockBlast.Core
                 ReleaseVisualToPool(_cells[col, row].Visual);
             }
 
-            int clampedIce = Mathf.Clamp(iceHits, 0, 2);
-            int clampedCd = Mathf.Max(0, countdownMoves);
+            int clampedBossHp = Mathf.Max(0, bossHp);
+            int clampedIce = clampedBossHp > 0 ? 0 : Mathf.Clamp(iceHits, 0, 2);
+            int clampedCd = clampedBossHp > 0 ? 0 : Mathf.Max(0, countdownMoves);
+            bool effectiveGem = clampedBossHp > 0 ? false : hasGem;
 
             BlockCellVisual visual = _cellVisualPool.Get(blocksLayer);
             visual.Configure(
@@ -890,10 +911,12 @@ namespace JellyBlockBlast.Core
                 colorIndex,
                 SpecialBlockType.None,
                 clampedIce,
-                hasGem,
+                effectiveGem,
                 clampedCd,
                 GetCellLocalPosition(col, row),
-                CellSize);
+                CellSize,
+                clampedBossHp,
+                _bossSprite);
 
             _cells[col, row] = new CellState
             {
@@ -901,12 +924,163 @@ namespace JellyBlockBlast.Core
                 ColorIndex = colorIndex,
                 SpecialType = SpecialBlockType.None,
                 IceHits = clampedIce,
-                HasGem = hasGem,
+                HasGem = effectiveGem,
                 CountdownMoves = clampedCd,
+                BossHp = clampedBossHp,
                 Visual = visual
             };
 
             RefreshJellyConnectors();
+        }
+
+        public bool HasAliveBoss()
+        {
+            return GetBossHp() > 0;
+        }
+
+        public int GetBossHp()
+        {
+            int totalHp = 0;
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_cells[c, r].Occupied && _cells[c, r].BossHp > 0)
+                    {
+                        totalHp += _cells[c, r].BossHp;
+                    }
+                }
+            }
+            return totalHp;
+        }
+
+        public bool TryFindBossCell(out Vector2Int bossCell)
+        {
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_cells[c, r].Occupied && _cells[c, r].BossHp > 0)
+                    {
+                        bossCell = new Vector2Int(c, r);
+                        return true;
+                    }
+                }
+            }
+            bossCell = new Vector2Int(-1, -1);
+            return false;
+        }
+
+        /// <summary>
+        /// Advances the Mischievous Jelly Cat Mini-Boss after a player move where it wasn't hit:
+        /// hops 1 cell orthogonally into an adjacent empty cell with a bounce tween, and every 3rd move
+        /// lightly frosts (1-hit Ice) the vacated cell behind it.
+        /// </summary>
+        public bool TryAdvanceBossAfterMove(out Vector2Int fromCell, out Vector2Int toCell, out bool leftFrost)
+        {
+            fromCell = new Vector2Int(-1, -1);
+            toCell = new Vector2Int(-1, -1);
+            leftFrost = false;
+
+            if (!TryFindBossCell(out Vector2Int cur))
+            {
+                return false;
+            }
+
+            _bossHopCandidates.Clear();
+            TryAddEmptyBossNeighbor(cur.x + 1, cur.y);
+            TryAddEmptyBossNeighbor(cur.x - 1, cur.y);
+            TryAddEmptyBossNeighbor(cur.x, cur.y + 1);
+            TryAddEmptyBossNeighbor(cur.x, cur.y - 1);
+
+            if (_bossHopCandidates.Count == 0)
+            {
+                return false;
+            }
+
+            Vector2Int dest = _bossHopCandidates[UnityEngine.Random.Range(0, _bossHopCandidates.Count)];
+            CellState bossState = _cells[cur.x, cur.y];
+            _cells[cur.x, cur.y] = default;
+            _cells[dest.x, dest.y] = bossState;
+
+            if (bossState.Visual != null)
+            {
+                Vector2 fromLocal = GetCellLocalPosition(cur.x, cur.y);
+                Vector2 toLocal = GetCellLocalPosition(dest.x, dest.y);
+                bossState.Visual.PlayMoveTween(fromLocal, toLocal, 0.22f, CellSize * 0.34f, _skin, gravityEase: false);
+                TrackAnimation(bossState.Visual);
+            }
+
+            _bossMoveCounter++;
+            if (_bossMoveCounter % 3 == 0 && !_cells[cur.x, cur.y].Occupied)
+            {
+                PlacePresetCell(cur.x, cur.y, colorIndex: 4, hasGem: false, iceHits: 1, countdownMoves: 0, bossHp: 0);
+                leftFrost = true;
+            }
+            else
+            {
+                RefreshJellyConnectors();
+            }
+
+            fromCell = cur;
+            toCell = dest;
+            return true;
+        }
+
+        private void TryAddEmptyBossNeighbor(int col, int row)
+        {
+            if (IsInBounds(col, row) && !_cells[col, row].Occupied)
+            {
+                _bossHopCandidates.Add(new Vector2Int(col, row));
+            }
+        }
+
+        /// <summary>
+        /// Gravity Cascade Mode: drops every occupied block downward into empty spaces below
+        /// with smooth gravity-accelerated tweens. Returns total number of blocks that fell.
+        /// </summary>
+        public int ApplyGravityDownward()
+        {
+            int movedCount = 0;
+
+            for (int c = 0; c < GridSize; c++)
+            {
+                int writeRow = 0;
+                for (int r = 0; r < GridSize; r++)
+                {
+                    if (!_cells[c, r].Occupied)
+                    {
+                        continue;
+                    }
+
+                    if (r != writeRow)
+                    {
+                        CellState st = _cells[c, r];
+                        _cells[c, r] = default;
+                        _cells[c, writeRow] = st;
+
+                        if (st.Visual != null)
+                        {
+                            Vector2 fromLocal = GetCellLocalPosition(c, r);
+                            Vector2 toLocal = GetCellLocalPosition(c, writeRow);
+                            float dur = Mathf.Clamp(0.13f + (r - writeRow) * 0.024f, 0.13f, 0.28f);
+                            st.Visual.PlayMoveTween(fromLocal, toLocal, dur, 0f, _skin, gravityEase: true);
+                            TrackAnimation(st.Visual);
+                        }
+
+                        movedCount++;
+                    }
+
+                    writeRow++;
+                }
+            }
+
+            if (movedCount > 0)
+            {
+                RefreshJellyConnectors();
+            }
+
+            return movedCount;
         }
 
         public int CountRemainingIce()
@@ -1068,6 +1242,30 @@ namespace JellyBlockBlast.Core
                 CellState state = _cells[pos.x, pos.y];
                 Vector2 worldPos = GetCellWorldPosition(pos.x, pos.y);
 
+                // Mischievous Jelly Cat Mini-Boss: takes 1 damage per clear hit; defeated when HP reaches 0
+                if (state.BossHp > 0)
+                {
+                    state.BossHp--;
+                    summary.BossHits++;
+                    summary.LastBossHitCell = pos;
+
+                    if (state.BossHp > 0)
+                    {
+                        _cells[pos.x, pos.y] = state;
+                        if (state.Visual != null)
+                        {
+                            state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves, state.BossHp, _bossSprite);
+                            state.Visual.PlayPlaceBounce(_skin);
+                            TrackAnimation(state.Visual);
+                        }
+                        OnCellBurstRequested?.Invoke(worldPos, new Color(1.00f, 0.36f, 0.78f, 1f), 10);
+                        continue;
+                    }
+
+                    summary.BossDefeated = true;
+                    OnCellBurstRequested?.Invoke(worldPos, new Color(1.00f, 0.84f, 0.25f, 1f), 18);
+                }
+
                 // 2-hit Ice: first clear cracks the ice; block remains until cleared a 2nd time
                 if (state.IceHits >= 2)
                 {
@@ -1155,6 +1353,7 @@ namespace JellyBlockBlast.Core
 
         public void ResetBoard()
         {
+            _bossMoveCounter = 0;
             ClearPreview();
 
             // Release any in-flight clearing visuals that are no longer referenced by _cells[,]
@@ -1234,6 +1433,167 @@ namespace JellyBlockBlast.Core
         private void ReleaseVisualToPool(BlockCellVisual visual)
         {
             _cellVisualPool.Release(visual);
+        }
+
+        private void OnDestroy()
+        {
+            if (_bossSprite != null) Destroy(_bossSprite);
+            if (_bossTexture != null) Destroy(_bossTexture);
+        }
+
+        /// <summary>
+        /// Synthesizes an expressive 128x128 procedural Mischievous Jelly Cat Mini-Boss sprite once at startup.
+        /// </summary>
+        private void BuildProceduralCatBossSprite()
+        {
+            const int size = 128;
+            _bossTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            Color bodyMain = new Color(0.76f, 0.20f, 0.64f, 1f);
+            Color bodyLight = new Color(0.95f, 0.44f, 0.84f, 1f);
+            Color bodyDark = new Color(0.46f, 0.09f, 0.42f, 1f);
+            Color earInner = new Color(1.00f, 0.64f, 0.82f, 1f);
+            Color crownGold = new Color(1.00f, 0.84f, 0.18f, 1f);
+            Color eyeGold = new Color(1.00f, 0.90f, 0.28f, 1f);
+            Color darkInk = new Color(0.14f, 0.06f, 0.20f, 1f);
+            Color cheekPink = new Color(1.00f, 0.48f, 0.68f, 0.85f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size; // 0 bottom .. 1 top
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size; // 0 left .. 1 right
+                    Color c = Color.clear;
+
+                    // Rounded square jelly base
+                    float bx = Mathf.Abs(nx - 0.5f) - 0.34f;
+                    float by = Mathf.Abs(ny - 0.44f) - 0.29f;
+                    float roundedDist = Mathf.Sqrt(Mathf.Max(bx, 0f) * Mathf.Max(bx, 0f) + Mathf.Max(by, 0f) * Mathf.Max(by, 0f)) - 0.12f;
+
+                    // Pointy cat ears (left & right triangles above head)
+                    bool inLeftEar = PointInTriangle(nx, ny, 0.11f, 0.62f, 0.20f, 0.94f, 0.40f, 0.72f);
+                    bool inRightEar = PointInTriangle(nx, ny, 0.89f, 0.62f, 0.80f, 0.94f, 0.60f, 0.72f);
+                    bool inLeftInner = PointInTriangle(nx, ny, 0.17f, 0.68f, 0.22f, 0.87f, 0.34f, 0.73f);
+                    bool inRightInner = PointInTriangle(nx, ny, 0.83f, 0.68f, 0.78f, 0.87f, 0.66f, 0.73f);
+
+                    if (roundedDist <= 0f || inLeftEar || inRightEar)
+                    {
+                        float grad = Mathf.Clamp01((ny - 0.15f) / 0.70f);
+                        c = Color.Lerp(bodyDark, bodyMain, grad);
+                        if (roundedDist > -0.045f && !inLeftEar && !inRightEar)
+                        {
+                            c = Color.Lerp(c, bodyDark, 0.45f);
+                        }
+                        // Glossy top-left jelly highlight
+                        float hdx = (nx - 0.34f) / 0.18f;
+                        float hdy = (ny - 0.66f) / 0.08f;
+                        if (hdx * hdx + hdy * hdy < 1f)
+                        {
+                            c = Color.Lerp(c, bodyLight, 0.65f);
+                        }
+                    }
+
+                    if (inLeftInner || inRightInner)
+                    {
+                        c = earInner;
+                    }
+
+                    // Mini royal gold crown between ears
+                    bool inCrown = (ny >= 0.74f && ny <= 0.88f && nx >= 0.38f && nx <= 0.62f)
+                        && (ny <= 0.79f
+                            || PointInTriangle(nx, ny, 0.38f, 0.79f, 0.41f, 0.89f, 0.46f, 0.79f)
+                            || PointInTriangle(nx, ny, 0.45f, 0.79f, 0.50f, 0.92f, 0.55f, 0.79f)
+                            || PointInTriangle(nx, ny, 0.54f, 0.79f, 0.59f, 0.89f, 0.62f, 0.79f));
+                    if (inCrown)
+                    {
+                        c = crownGold;
+                    }
+
+                    // Rosy cheeks
+                    if (DistSq(nx, ny, 0.24f, 0.36f) < 0.0042f || DistSq(nx, ny, 0.76f, 0.36f) < 0.0042f)
+                    {
+                        c = Color.Lerp(c, cheekPink, 0.65f);
+                    }
+
+                    // Expressive mischievous eyes (golden irises + dark vertical slit pupils + shine)
+                    bool inLeftEye = DistSq((nx - 0.33f) * 1.0f, (ny - 0.48f) * 1.05f, 0f, 0f) < 0.0090f;
+                    bool inRightEye = DistSq((nx - 0.67f) * 1.0f, (ny - 0.48f) * 1.05f, 0f, 0f) < 0.0090f;
+                    if (inLeftEye || inRightEye)
+                    {
+                        // Mischievous angled brow clipping top of eyes
+                        bool leftBrow = nx < 0.5f && ny > 0.54f - (nx - 0.25f) * 0.32f;
+                        bool rightBrow = nx > 0.5f && ny > 0.54f - (0.75f - nx) * 0.32f;
+                        if (leftBrow || rightBrow)
+                        {
+                            c = darkInk;
+                        }
+                        else
+                        {
+                            c = eyeGold;
+                            float ex = inLeftEye ? 0.34f : 0.66f;
+                            if (Mathf.Abs(nx - ex) < 0.026f && Mathf.Abs(ny - 0.47f) < 0.068f)
+                            {
+                                c = darkInk;
+                            }
+                            if (DistSq(nx, ny, ex - 0.025f, 0.505f) < 0.00055f)
+                            {
+                                c = Color.white;
+                            }
+                        }
+                    }
+
+                    // Cute pink triangle nose
+                    if (PointInTriangle(nx, ny, 0.46f, 0.39f, 0.54f, 0.39f, 0.50f, 0.34f))
+                    {
+                        c = earInner;
+                    }
+
+                    // Mischievous cat 'w' grin
+                    float m1 = Mathf.Abs(Mathf.Sqrt(DistSq(nx, ny, 0.44f, 0.32f)) - 0.055f);
+                    float m2 = Mathf.Abs(Mathf.Sqrt(DistSq(nx, ny, 0.56f, 0.32f)) - 0.055f);
+                    if (ny < 0.33f && ((nx >= 0.38f && nx <= 0.505f && m1 < 0.014f) || (nx >= 0.495f && nx <= 0.62f && m2 < 0.014f)))
+                    {
+                        c = darkInk;
+                    }
+
+                    // Cute white whiskers on both sides
+                    bool whiskerL = nx >= 0.09f && nx <= 0.23f && (Mathf.Abs(ny - 0.40f) < 0.011f || Mathf.Abs(ny - 0.32f) < 0.011f);
+                    bool whiskerR = nx >= 0.77f && nx <= 0.91f && (Mathf.Abs(ny - 0.40f) < 0.011f || Mathf.Abs(ny - 0.32f) < 0.011f);
+                    if ((whiskerL || whiskerR) && c.a > 0.2f)
+                    {
+                        c = new Color(1f, 0.95f, 1f, 0.92f);
+                    }
+
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            _bossTexture.SetPixels(pixels);
+            _bossTexture.Apply();
+            _bossSprite = Sprite.Create(_bossTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static float DistSq(float x1, float y1, float x2, float y2)
+        {
+            float dx = x1 - x2;
+            float dy = y1 - y2;
+            return dx * dx + dy * dy;
+        }
+
+        private static bool PointInTriangle(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
+        {
+            float d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+            float d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+            float d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+            bool hasNeg = (d1 < 0f) || (d2 < 0f) || (d3 < 0f);
+            bool hasPos = (d1 > 0f) || (d2 > 0f) || (d3 > 0f);
+            return !(hasNeg && hasPos);
         }
     }
 }

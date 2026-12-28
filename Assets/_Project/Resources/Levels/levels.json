@@ -68,19 +68,21 @@
     },
     {
       "levelNumber": 5,
-      "levelName": "Ticking Clock",
+      "levelName": "Mischievous Kitty",
       "targetScore": 750,
       "targetGems": 0,
       "clearAllIce": false,
+      "defeatBoss": true,
       "star2Score": 1100,
       "star3Score": 1600,
-      "goldReward": 60,
+      "goldReward": 75,
       "presets": [
-        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 10 },
-        { "col": 2, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
-        { "col": 4, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
-        { "col": 3, "row": 2, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
-        { "col": 3, "row": 4, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 10, "bossHp": 0 },
+        { "col": 2, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 4, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 2, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 4, "colorIndex": 3, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 5, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 3 }
       ]
     },
     {
@@ -154,20 +156,22 @@
     },
     {
       "levelNumber": 10,
-      "levelName": "Frozen Jewels",
+      "levelName": "Frosty Cat Boss",
       "targetScore": 0,
       "targetGems": 4,
       "clearAllIce": true,
+      "defeatBoss": true,
       "star2Score": 1000,
       "star3Score": 1450,
-      "goldReward": 90,
+      "goldReward": 110,
       "presets": [
-        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 2, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 5, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
-        { "col": 4, "row": 4, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 2, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 5, "row": 5, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 4, "row": 4, "colorIndex": 2, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 4, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 3 }
       ]
     },
     {
@@ -250,20 +254,22 @@
     },
     {
       "levelNumber": 15,
-      "levelName": "Frozen Vault",
+      "levelName": "Vault Kitty Boss",
       "targetScore": 1200,
       "targetGems": 4,
       "clearAllIce": true,
+      "defeatBoss": true,
       "star2Score": 1950,
       "star3Score": 2850,
-      "goldReward": 115,
+      "goldReward": 135,
       "presets": [
-        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 2, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 5, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9 },
-        { "col": 4, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0 }
+        { "col": 2, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 5, "row": 2, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 2, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 5, "row": 5, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 9, "bossHp": 0 },
+        { "col": 4, "row": 4, "colorIndex": 5, "hasGem": false, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 4, "row": 3, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 4 }
       ]
     },
     {
@@ -347,24 +353,26 @@
     },
     {
       "levelNumber": 20,
-      "levelName": "Jelly Master Finale",
+      "levelName": "Jelly Cat King Finale",
       "targetScore": 2200,
       "targetGems": 6,
       "clearAllIce": true,
+      "defeatBoss": true,
       "star2Score": 3000,
       "star3Score": 4200,
-      "goldReward": 200,
+      "goldReward": 250,
       "presets": [
-        { "col": 1, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 6, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 1, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 6, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 4, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 2, "countdownMoves": 0 },
-        { "col": 4, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
-        { "col": 3, "row": 4, "colorIndex": 1, "hasGem": false, "iceHits": 0, "countdownMoves": 8 },
-        { "col": 2, "row": 4, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0 },
-        { "col": 5, "row": 3, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0 }
+        { "col": 1, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 6, "row": 1, "colorIndex": 4, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 1, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 6, "row": 6, "colorIndex": 5, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 3, "colorIndex": 2, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 4, "row": 4, "colorIndex": 3, "hasGem": true, "iceHits": 2, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 4, "row": 3, "colorIndex": 0, "hasGem": false, "iceHits": 0, "countdownMoves": 8, "bossHp": 0 },
+        { "col": 3, "row": 4, "colorIndex": 1, "hasGem": false, "iceHits": 0, "countdownMoves": 8, "bossHp": 0 },
+        { "col": 2, "row": 4, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 5, "row": 3, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 0 },
+        { "col": 3, "row": 5, "colorIndex": 6, "hasGem": false, "iceHits": 0, "countdownMoves": 0, "bossHp": 5 }
       ]
     }
   ]

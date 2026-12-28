@@ -103,6 +103,11 @@ namespace JellyBlockBlast.Core
 
         private bool _isAnimating;
         private bool _isClearing;
+        private bool _isMoving;
+        private bool _useGravityEase;
+        private Vector2 _moveFrom;
+        private Vector2 _moveTo;
+        private float _moveArcHeight;
         private float _elapsed;
         private float _duration;
         private float _squashX;
@@ -115,8 +120,13 @@ namespace JellyBlockBlast.Core
 
         public void CancelAnimation()
         {
+            if (_isMoving && RectTransform != null)
+            {
+                RectTransform.anchoredPosition = _moveTo;
+            }
             _isAnimating = false;
             _isClearing = false;
+            _isMoving = false;
             _onClearFinished = null;
             if (RectTransform != null)
             {
@@ -133,10 +143,13 @@ namespace JellyBlockBlast.Core
             bool hasGem,
             int countdownMoves,
             Vector2 anchoredPos,
-            float size)
+            float size,
+            int bossHp = 0,
+            Sprite bossSprite = null)
         {
             _isAnimating = false;
             _isClearing = false;
+            _isMoving = false;
             _onClearFinished = null;
 
             RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
@@ -146,12 +159,19 @@ namespace JellyBlockBlast.Core
             RectTransform.sizeDelta = new Vector2(size, size);
             RectTransform.localScale = Vector3.one;
 
-            ApplyAppearance(skin, theme, colorIndex, specialType, iceHits, hasGem, countdownMoves);
+            ApplyAppearance(skin, theme, colorIndex, specialType, iceHits, hasGem, countdownMoves, bossHp, bossSprite);
         }
 
         public void SetLayout(Vector2 anchoredPos, float size)
         {
-            RectTransform.anchoredPosition = anchoredPos;
+            if (_isMoving)
+            {
+                _moveTo = anchoredPos;
+            }
+            else
+            {
+                RectTransform.anchoredPosition = anchoredPos;
+            }
             RectTransform.sizeDelta = new Vector2(size, size);
         }
 
@@ -162,18 +182,23 @@ namespace JellyBlockBlast.Core
             SpecialBlockType specialType,
             int iceHits,
             bool hasGem,
-            int countdownMoves)
+            int countdownMoves,
+            int bossHp = 0,
+            Sprite bossSprite = null)
         {
-            Color tileTint = skin != null ? skin.GetTileTint(colorIndex) : Color.white;
+            bool isBoss = bossHp > 0;
+            Color tileTint = isBoss ? Color.white : (skin != null ? skin.GetTileTint(colorIndex) : Color.white);
             _baseColor = tileTint;
 
-            BodyImage.sprite = skin != null ? skin.GetCellSprite(colorIndex) : null;
+            BodyImage.sprite = isBoss && bossSprite != null
+                ? bossSprite
+                : (skin != null ? skin.GetCellSprite(colorIndex) : null);
             BodyImage.color = tileTint;
 
             // Ice overlay (2-hit intact vs 1-hit cracked)
             if (IceOverlayImage != null)
             {
-                if (iceHits > 0)
+                if (!isBoss && iceHits > 0)
                 {
                     IceOverlayImage.gameObject.SetActive(true);
                     IceOverlayImage.sprite = iceHits >= 2
@@ -192,7 +217,7 @@ namespace JellyBlockBlast.Core
             // Embedded Gem icon
             if (GemIconImage != null)
             {
-                if (hasGem)
+                if (!isBoss && hasGem)
                 {
                     GemIconImage.gameObject.SetActive(true);
                     GemIconImage.sprite = theme != null ? theme.gemIconSprite : null;
@@ -205,14 +230,30 @@ namespace JellyBlockBlast.Core
             }
 
             // Special Block badge & icon
-            ApplySpecialVisual(skin, specialType);
+            ApplySpecialVisual(skin, isBoss ? SpecialBlockType.None : specialType);
 
-            // Countdown Bomb turn counter
+            // Boss HP badge OR Countdown Bomb turn counter
             if (CountdownBadgeImage != null && CountdownText != null)
             {
-                if (countdownMoves > 0)
+                RectTransform badgeRt = CountdownBadgeImage.rectTransform;
+                if (isBoss)
                 {
                     CountdownBadgeImage.gameObject.SetActive(true);
+                    badgeRt.anchorMin = new Vector2(0.50f, 0.02f);
+                    badgeRt.anchorMax = new Vector2(0.98f, 0.44f);
+                    badgeRt.offsetMin = Vector2.zero;
+                    badgeRt.offsetMax = Vector2.zero;
+                    CountdownBadgeImage.color = new Color(0.84f, 0.12f, 0.42f, 0.98f);
+                    CountdownText.text = $"♥{bossHp}";
+                    CountdownText.color = new Color(1.00f, 0.94f, 0.35f, 1f);
+                }
+                else if (countdownMoves > 0)
+                {
+                    CountdownBadgeImage.gameObject.SetActive(true);
+                    badgeRt.anchorMin = new Vector2(0.20f, 0.20f);
+                    badgeRt.anchorMax = new Vector2(0.80f, 0.80f);
+                    badgeRt.offsetMin = Vector2.zero;
+                    badgeRt.offsetMax = Vector2.zero;
                     bool urgent = countdownMoves <= 3;
                     CountdownBadgeImage.color = urgent
                         ? new Color(0.88f, 0.14f, 0.18f, 0.96f)
@@ -264,6 +305,7 @@ namespace JellyBlockBlast.Core
         {
             _isAnimating = true;
             _isClearing = false;
+            _isMoving = false;
             _elapsed = 0f;
             _duration = skin != null ? skin.placeBounceDuration : 0.22f;
             _squashX = skin != null ? skin.placeSquashX : 1.18f;
@@ -271,10 +313,34 @@ namespace JellyBlockBlast.Core
             RectTransform.localScale = new Vector3(_squashX, _squashY, 1f);
         }
 
+        public void PlayMoveTween(
+            Vector2 fromPos,
+            Vector2 toPos,
+            float duration,
+            float arcHeight,
+            BlockSkinSO skin,
+            bool gravityEase = false)
+        {
+            _isAnimating = true;
+            _isClearing = false;
+            _isMoving = true;
+            _useGravityEase = gravityEase;
+            _moveFrom = fromPos;
+            _moveTo = toPos;
+            _moveArcHeight = arcHeight;
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.06f, duration);
+            _squashX = skin != null ? skin.placeSquashX : 1.15f;
+            _squashY = skin != null ? skin.placeSquashY : 0.86f;
+            RectTransform.anchoredPosition = fromPos;
+            RectTransform.localScale = Vector3.one;
+        }
+
         public void PlayClearPop(BlockSkinSO skin, Action<BlockCellVisual> onFinished)
         {
             _isAnimating = true;
             _isClearing = true;
+            _isMoving = false;
             _elapsed = 0f;
             _duration = skin != null ? skin.clearDuration : 0.20f;
             _popScale = skin != null ? skin.clearPopScale : 1.24f;
@@ -290,6 +356,40 @@ namespace JellyBlockBlast.Core
 
             _elapsed += dt;
             float t = _duration > 0.001f ? Mathf.Clamp01(_elapsed / _duration) : 1f;
+
+            if (_isMoving)
+            {
+                float eased = _useGravityEase ? (t * t) : (1f - Mathf.Pow(1f - t, 2f));
+                Vector2 pos = Vector2.Lerp(_moveFrom, _moveTo, eased);
+                if (_moveArcHeight > 0.01f)
+                {
+                    pos.y += Mathf.Sin(t * Mathf.PI) * _moveArcHeight;
+                }
+                RectTransform.anchoredPosition = pos;
+
+                // Subtle squash on landing / stretch mid-air
+                if (t < 0.85f)
+                {
+                    float stretch = Mathf.Sin((t / 0.85f) * Mathf.PI) * 0.12f;
+                    RectTransform.localScale = new Vector3(1f - stretch * 0.6f, 1f + stretch, 1f);
+                }
+                else
+                {
+                    float landT = (t - 0.85f) / 0.15f;
+                    float s = Mathf.Sin(landT * Mathf.PI);
+                    RectTransform.localScale = new Vector3(1f + (_squashX - 1f) * 0.65f * s, 1f + (_squashY - 1f) * 0.65f * s, 1f);
+                }
+
+                if (t >= 1f)
+                {
+                    RectTransform.anchoredPosition = _moveTo;
+                    RectTransform.localScale = Vector3.one;
+                    _isMoving = false;
+                    _isAnimating = false;
+                    return true;
+                }
+                return false;
+            }
 
             if (!_isClearing)
             {

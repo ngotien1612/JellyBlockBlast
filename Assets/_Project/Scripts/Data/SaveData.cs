@@ -29,5 +29,12 @@ namespace JellyBlockBlast.Data
         public bool sfxEnabled = true;
         public bool musicEnabled = true;
         public bool screenShakeEnabled = true;
+
+        // Phase 4B: Daily Seed Challenge & Gravity Cascade Mode
+        public int bonusStars;
+        public int dailyStreak;
+        public string lastCompletedDailyDate = "";
+        public int dailyHighScore;
+        public int gravityHighScore;
     }
 }

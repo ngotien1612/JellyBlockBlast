@@ -163,8 +163,8 @@ namespace JellyBlockBlast.UI
 
             if (menuCardRect != null)
             {
-                float mw = Mathf.Clamp(w - 44f, 500f, 660f);
-                float mh = Mathf.Clamp(h - 48f, 620f, 740f);
+                float mw = IsLandscape ? Mathf.Clamp(w - 140f, 640f, 820f) : Mathf.Clamp(w - 40f, 520f, 700f);
+                float mh = IsLandscape ? Mathf.Clamp(h - 44f, 580f, 700f) : Mathf.Clamp(h - 48f, 660f, 780f);
                 menuCardRect.sizeDelta = new Vector2(mw, mh);
             }
         }

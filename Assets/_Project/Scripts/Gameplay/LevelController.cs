@@ -15,6 +15,7 @@ namespace JellyBlockBlast.Gameplay
         public LevelDefinition CurrentLevel { get; private set; }
         public int GemsCollected { get; private set; }
         public int InitialIceCount { get; private set; }
+        public int InitialBossHp { get; private set; }
         public int MovesUsed { get; private set; }
 
         public void Initialize()
@@ -61,6 +62,7 @@ namespace JellyBlockBlast.Gameplay
             CurrentLevel = GetLevel(levelNumber);
             GemsCollected = 0;
             InitialIceCount = 0;
+            InitialBossHp = 0;
             MovesUsed = 0;
 
             if (CurrentLevel == null || grid == null)
@@ -80,10 +82,14 @@ namespace JellyBlockBlast.Gameplay
                         continue;
                     }
 
-                    grid.PlacePresetCell(p.col, p.row, p.colorIndex, p.hasGem, p.iceHits, p.countdownMoves);
+                    grid.PlacePresetCell(p.col, p.row, p.colorIndex, p.hasGem, p.iceHits, p.countdownMoves, p.bossHp);
                     if (p.iceHits > 0)
                     {
                         InitialIceCount++;
+                    }
+                    if (p.bossHp > 0)
+                    {
+                        InitialBossHp += p.bossHp;
                     }
                 }
             }
@@ -131,6 +137,11 @@ namespace JellyBlockBlast.Gameplay
             }
 
             if (CurrentLevel.clearAllIce && grid.CountRemainingIce() > 0)
+            {
+                return false;
+            }
+
+            if ((CurrentLevel.defeatBoss || InitialBossHp > 0) && grid.HasAliveBoss())
             {
                 return false;
             }
@@ -197,6 +208,22 @@ namespace JellyBlockBlast.Gameplay
                 _sb.Append("ICE ");
                 _sb.Append(remIce);
                 _sb.Append(" LEFT");
+                anyObj = true;
+            }
+
+            if (CurrentLevel.defeatBoss || InitialBossHp > 0)
+            {
+                if (anyObj) _sb.Append("  •  ");
+                int hp = grid.GetBossHp();
+                if (hp > 0)
+                {
+                    _sb.Append("BOSS HP: ");
+                    _sb.Append(hp);
+                }
+                else
+                {
+                    _sb.Append("BOSS KO!");
+                }
             }
 
             return _sb.ToString();

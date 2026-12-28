@@ -193,7 +193,7 @@ namespace JellyBlockBlast.Gameplay
             for (int i = 0; i < _seedSnapshot.Count; i++)
             {
                 Vector2Int start = _seedSnapshot[i];
-                if (_visitedCluster.Contains(start) || !grid.IsOccupied(start.x, start.y))
+                if (_visitedCluster.Contains(start) || !grid.IsOccupied(start.x, start.y) || grid.GetCell(start.x, start.y).IsBoss)
                 {
                     continue;
                 }
@@ -246,7 +246,8 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
-            if (grid.GetCell(col, row).ColorIndex == targetColor)
+            CellState cell = grid.GetCell(col, row);
+            if (!cell.IsBoss && cell.ColorIndex == targetColor)
             {
                 _visitedCluster.Add(pos);
                 _clusterQueue.Enqueue(pos);

@@ -20,6 +20,10 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Text levelModeButtonLabel;
         [SerializeField] private Button selectLevelButton;
         [SerializeField] private Button endlessModeButton;
+        [SerializeField] private Button gravityModeButton;
+        [SerializeField] private Button dailyChallengeButton;
+        [SerializeField] private Text dailyChallengeLabel;
+        [SerializeField] private GameObject dailyCompletedBadge;
         [SerializeField] private Button decorRoomButton;
         [SerializeField] private GameObject decorRoomBadge;
         [SerializeField] private Button shopButton;
@@ -34,6 +38,8 @@ namespace JellyBlockBlast.UI
 
         private Action<int> _onPlayLevel;
         private Action _onPlayEndless;
+        private Action _onPlayGravity;
+        private Action _onPlayDaily;
         private Action _onOpenDecorRoom;
         private Action _onOpenShop;
         private Action _onOpenSettings;
@@ -84,15 +90,31 @@ namespace JellyBlockBlast.UI
             settingsButton = settingsBtn;
         }
 
+        public void SetPhase4BReferences(
+            Button gravityBtn,
+            Button dailyBtn,
+            Text dailyLabel,
+            GameObject dailyDoneBadge)
+        {
+            gravityModeButton = gravityBtn;
+            dailyChallengeButton = dailyBtn;
+            dailyChallengeLabel = dailyLabel;
+            dailyCompletedBadge = dailyDoneBadge;
+        }
+
         public void Initialize(
             Action<int> onPlayLevel,
             Action onPlayEndless,
             Action onOpenShop,
             Action onOpenDecorRoom = null,
-            Action onOpenSettings = null)
+            Action onOpenSettings = null,
+            Action onPlayGravity = null,
+            Action onPlayDaily = null)
         {
             _onPlayLevel = onPlayLevel;
             _onPlayEndless = onPlayEndless;
+            _onPlayGravity = onPlayGravity;
+            _onPlayDaily = onPlayDaily;
             _onOpenShop = onOpenShop;
             _onOpenDecorRoom = onOpenDecorRoom;
             _onOpenSettings = onOpenSettings;
@@ -111,6 +133,16 @@ namespace JellyBlockBlast.UI
             {
                 endlessModeButton.onClick.RemoveAllListeners();
                 endlessModeButton.onClick.AddListener(() => _onPlayEndless?.Invoke());
+            }
+            if (gravityModeButton != null)
+            {
+                gravityModeButton.onClick.RemoveAllListeners();
+                gravityModeButton.onClick.AddListener(() => _onPlayGravity?.Invoke());
+            }
+            if (dailyChallengeButton != null)
+            {
+                dailyChallengeButton.onClick.RemoveAllListeners();
+                dailyChallengeButton.onClick.AddListener(() => _onPlayDaily?.Invoke());
             }
             if (decorRoomButton != null)
             {
@@ -212,6 +244,17 @@ namespace JellyBlockBlast.UI
             if (levelModeButtonLabel != null)
             {
                 levelModeButtonLabel.text = $"LEVEL MODE  (LVL {_highestUnlocked})";
+            }
+            if (dailyChallengeLabel != null)
+            {
+                string today = SaveManager.GetTodayDateKey();
+                dailyChallengeLabel.text = data.dailyStreak > 0
+                    ? $"DAILY CHALLENGE  •  {today}  (STREAK {data.dailyStreak})"
+                    : $"DAILY CHALLENGE  •  {today}";
+            }
+            if (dailyCompletedBadge != null)
+            {
+                dailyCompletedBadge.SetActive(saveManager.IsDailyCompletedToday());
             }
 
             if (levelButtons != null)

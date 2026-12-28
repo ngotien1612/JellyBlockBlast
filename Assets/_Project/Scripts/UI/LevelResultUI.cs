@@ -146,6 +146,87 @@ namespace JellyBlockBlast.UI
             OpenWithAnimation();
         }
 
+        public void ShowDailyVictory(
+            string dateKey,
+            int finalScore,
+            int goldReward,
+            int bonusStars,
+            int streak,
+            bool firstCompletionToday,
+            Action onReplayAction)
+        {
+            _primaryAction = onReplayAction;
+
+            if (headerText != null)
+            {
+                headerText.text = "DAILY COMPLETE!";
+                headerText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
+            }
+            if (subHeaderText != null)
+            {
+                subHeaderText.text = firstCompletionToday
+                    ? $"{dateKey}  •  STREAK: {streak} DAY{(streak > 1 ? "S" : "")}"
+                    : $"{dateKey}  •  REPLAY HIGH SCORE!";
+                subHeaderText.color = new Color(1.0f, 0.85f, 0.25f, 1f);
+            }
+            if (starsDisplayText != null)
+            {
+                starsDisplayText.gameObject.SetActive(true);
+                starsDisplayText.text = firstCompletionToday ? $"✓  +{bonusStars} ★" : "✓  COMPLETED";
+                starsDisplayText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
+            }
+            if (scoreValueText != null)
+            {
+                scoreValueText.text = finalScore.ToString("N0");
+            }
+            if (rewardValueText != null)
+            {
+                rewardValueText.text = firstCompletionToday ? $"+{goldReward:N0} GOLD  •  +{bonusStars} ★" : "DAILY REWARD CLAIMED";
+            }
+            if (primaryButtonLabel != null)
+            {
+                primaryButtonLabel.text = "PLAY AGAIN";
+            }
+
+            OpenWithAnimation();
+        }
+
+        public void ShowDailyFailure(string dateKey, int finalScore, int targetScore, Action onRetryAction)
+        {
+            _primaryAction = onRetryAction;
+
+            if (headerText != null)
+            {
+                headerText.text = "DAILY CHALLENGE";
+                headerText.color = new Color(1.0f, 0.48f, 0.42f, 1f);
+            }
+            if (subHeaderText != null)
+            {
+                subHeaderText.text = $"{dateKey}  •  GOAL: {targetScore:N0}";
+                subHeaderText.color = new Color(0.95f, 0.80f, 0.82f, 1f);
+            }
+            if (starsDisplayText != null)
+            {
+                starsDisplayText.gameObject.SetActive(true);
+                starsDisplayText.text = "NO MOVES LEFT";
+                starsDisplayText.color = new Color(0.75f, 0.78f, 0.92f, 0.9f);
+            }
+            if (scoreValueText != null)
+            {
+                scoreValueText.text = finalScore.ToString("N0");
+            }
+            if (rewardValueText != null)
+            {
+                rewardValueText.text = "TRY SAME SEED";
+            }
+            if (primaryButtonLabel != null)
+            {
+                primaryButtonLabel.text = "RETRY DAILY";
+            }
+
+            OpenWithAnimation();
+        }
+
         public void Hide()
         {
             _isAnimatingIn = false;

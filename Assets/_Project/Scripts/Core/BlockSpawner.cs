@@ -27,6 +27,29 @@ namespace JellyBlockBlast.Core
         private BlockSkinSO _skin;
         private GridManager _grid;
         private int _hiddenSlotIndex = -1;
+        private System.Random _seededRng;
+
+        public bool IsDeterministicSeeded => _seededRng != null;
+
+        public void SetDeterministicSeed(int? seed)
+        {
+            _seededRng = seed.HasValue ? new System.Random(seed.Value) : null;
+        }
+
+        private int NextInt(int minInclusive, int maxExclusive)
+        {
+            if (maxExclusive <= minInclusive) return minInclusive;
+            return _seededRng != null
+                ? _seededRng.Next(minInclusive, maxExclusive)
+                : UnityEngine.Random.Range(minInclusive, maxExclusive);
+        }
+
+        private float NextFloat01()
+        {
+            return _seededRng != null
+                ? (float)_seededRng.NextDouble()
+                : UnityEngine.Random.value;
+        }
 
         public event Action OnTrayUpdated;
 
@@ -222,7 +245,7 @@ namespace JellyBlockBlast.Core
             // 5. Shuffle positions so assist/rescue piece is not always in slot 0
             for (int i = TraySlotCount - 1; i > 0; i--)
             {
-                int swapIdx = UnityEngine.Random.Range(0, i + 1);
+                int swapIdx = NextInt(0, i + 1);
                 BlockShapeData tmp = _bestShapes[i];
                 _bestShapes[i] = _bestShapes[swapIdx];
                 _bestShapes[swapIdx] = tmp;
@@ -233,10 +256,10 @@ namespace JellyBlockBlast.Core
             int prevColor = -1;
             for (int i = 0; i < TraySlotCount; i++)
             {
-                int colorIndex = UnityEngine.Random.Range(0, colorCount);
+                int colorIndex = NextInt(0, colorCount);
                 if (colorCount > 1 && colorIndex == prevColor)
                 {
-                    colorIndex = (colorIndex + UnityEngine.Random.Range(1, colorCount)) % colorCount;
+                    colorIndex = (colorIndex + NextInt(1, colorCount)) % colorCount;
                 }
                 prevColor = colorIndex;
                 _pieces[i] = new BlockPieceInstance(_bestShapes[i], colorIndex);
@@ -477,20 +500,20 @@ namespace JellyBlockBlast.Core
             // Smart 1x1 Rescue when a single gap completes a line, or when board fill >= 60%
             if (singleDotFits)
             {
-                if (singleDotClearsLine && UnityEngine.Random.value < 0.60f)
+                if (singleDotClearsLine && NextFloat01() < 0.60f)
                 {
                     return BlockShapeLibrary.SingleDotShape;
                 }
-                if (fillRatio >= 0.60f && UnityEngine.Random.value < 0.38f)
+                if (fillRatio >= 0.60f && NextFloat01() < 0.38f)
                 {
                     return BlockShapeLibrary.SingleDotShape;
                 }
             }
 
             // Clear-Assist bias when board fill >= 40% or during an active combo
-            if (wantClearAssist && UnityEngine.Random.value < 0.85f)
+            if (wantClearAssist && NextFloat01() < 0.85f)
             {
-                if (_clearingEasy.Count > 0 && (_clearingMedium.Count == 0 || UnityEngine.Random.value < 0.62f))
+                if (_clearingEasy.Count > 0 && (_clearingMedium.Count == 0 || NextFloat01() < 0.62f))
                 {
                     return PickWeighted(_clearingEasy);
                 }
@@ -508,7 +531,7 @@ namespace JellyBlockBlast.Core
             return PickWeightedTierShape(easyW, medW, heavyW, ref heavyCount, null, 0);
         }
 
-        private static BlockShapeData PickWeightedTierShape(
+        private BlockShapeData PickWeightedTierShape(
             int easyW,
             int medW,
             int heavyW,
@@ -519,7 +542,7 @@ namespace JellyBlockBlast.Core
             // Anti-Brick Rule: never spawn more than 1 Heavy/Hard piece in the same 3-piece wave
             int effectiveHeavyW = heavyCount >= 1 ? 0 : heavyW;
             int total = easyW + medW + effectiveHeavyW;
-            int roll = UnityEngine.Random.Range(0, Mathf.Max(1, total));
+            int roll = NextInt(0, Mathf.Max(1, total));
 
             BlockShapeData[] pool;
             if (roll < easyW)
@@ -607,7 +630,7 @@ namespace JellyBlockBlast.Core
             }
         }
 
-        private static bool TryFindBestFallbackShape(
+        private bool TryFindBestFallbackShape(
             ulong board,
             BlockShapeData[] pool,
             bool preferClearing,
@@ -618,7 +641,7 @@ namespace JellyBlockBlast.Core
             nextBoard = board;
 
             int bestScore = -1;
-            int startOffset = UnityEngine.Random.Range(0, pool.Length);
+            int startOffset = NextInt(0, pool.Length);
 
             for (int idx = 0; idx < pool.Length; idx++)
             {
@@ -717,7 +740,7 @@ namespace JellyBlockBlast.Core
             return idx == 0 ? s0 : (idx == 1 ? s1 : s2);
         }
 
-        private static BlockShapeData PickWeighted(IList<BlockShapeData> shapes)
+        private BlockShapeData PickWeighted(IList<BlockShapeData> shapes)
         {
             int totalWeight = 0;
             for (int i = 0; i < shapes.Count; i++)
@@ -725,7 +748,7 @@ namespace JellyBlockBlast.Core
                 totalWeight += shapes[i].Weight;
             }
 
-            int roll = UnityEngine.Random.Range(0, Mathf.Max(1, totalWeight));
+            int roll = NextInt(0, Mathf.Max(1, totalWeight));
             int accum = 0;
             for (int i = 0; i < shapes.Count; i++)
             {

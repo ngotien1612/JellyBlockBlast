@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -41,10 +42,15 @@ namespace JellyBlockBlast.Gameplay
         [SerializeField] private Image trayPanelImage;
         [SerializeField] private GameObject gameplayRoot;
 
+        public const int DailyTargetScore = 1800;
+        public const int DailyGoldReward = 150;
+        public const int DailyBonusStars = 2;
+
         private readonly List<Vector2Int> _placedCellsBuffer = new List<Vector2Int>(9);
         private readonly List<int> _completedRowsBuffer = new List<int>(GridManager.GridSize);
         private readonly List<int> _completedColsBuffer = new List<int>(GridManager.GridSize);
         private readonly List<Vector2Int> _explodedBombsBuffer = new List<Vector2Int>(8);
+        private readonly List<Vector2Int> _cascadeAnchorBuffer = new List<Vector2Int>(8);
 
         private GameMode _currentMode = GameMode.Endless;
         private int _currentLevelNumber = 1;
@@ -53,10 +59,14 @@ namespace JellyBlockBlast.Gameplay
         private bool _beatBestThisRun;
         private bool _isGameOver;
         private bool _inMainMenu;
+        private bool _dailyWonThisRun;
+        private bool _isGravityCascading;
+        private Coroutine _gravityCascadeCoroutine;
 
         public int Score => _score;
         public GameMode CurrentMode => _currentMode;
         public int CurrentLevelNumber => _currentLevelNumber;
+        public bool IsGravityCascading => _isGravityCascading;
         public BlockSkinSO ActiveSkin => activeSkin;
         public BoardThemeSO ActiveTheme => activeTheme;
 
@@ -223,7 +233,9 @@ namespace JellyBlockBlast.Gameplay
                 StartEndlessMode,
                 OpenShop,
                 OpenRoomDecor,
-                OpenSettings);
+                OpenSettings,
+                StartGravityMode,
+                StartDailyChallenge);
 
             shopUI.Initialize(
                 saveManager,
@@ -355,8 +367,10 @@ namespace JellyBlockBlast.Gameplay
 
         public void ShowMainMenu()
         {
+            StopGravityCascadeIfRunning();
             _inMainMenu = true;
             _isGameOver = false;
+            blockSpawner?.SetDeterministicSeed(null);
             boosterManager?.CancelTargeting();
             dragController?.SetEnabled(false);
             hudUI?.ClearActiveEffects();
@@ -376,6 +390,20 @@ namespace JellyBlockBlast.Gameplay
         public void StartEndlessMode()
         {
             _currentMode = GameMode.Endless;
+            EnterGameplay();
+            StartNewGame();
+        }
+
+        public void StartGravityMode()
+        {
+            _currentMode = GameMode.Gravity;
+            EnterGameplay();
+            StartNewGame();
+        }
+
+        public void StartDailyChallenge()
+        {
+            _currentMode = GameMode.DailyChallenge;
             EnterGameplay();
             StartNewGame();
         }
@@ -479,10 +507,12 @@ namespace JellyBlockBlast.Gameplay
 
         public void StartNewGame()
         {
+            StopGravityCascadeIfRunning();
             _isGameOver = false;
             _score = 0;
             _goldEarnedThisRun = 0;
             _beatBestThisRun = false;
+            _dailyWonThisRun = false;
 
             gameOverUI.Hide();
             levelResultUI.Hide();
@@ -495,22 +525,80 @@ namespace JellyBlockBlast.Gameplay
 
             if (_currentMode == GameMode.Level)
             {
+                blockSpawner.SetDeterministicSeed(null);
                 levelController.SetupLevel(_currentLevelNumber, gridManager);
                 hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(0, gridManager));
+                hudUI.SetBestScore(saveManager.Data.highScore);
+            }
+            else if (_currentMode == GameMode.DailyChallenge)
+            {
+                int todaySeed = SaveManager.GetTodaySeed();
+                SetupDeterministicDailyBoard(todaySeed);
+                blockSpawner.SetDeterministicSeed(todaySeed);
+                hudUI.SetLevelObjectiveText(BuildDailyHudText());
+                hudUI.SetBestScore(Mathf.Max(saveManager.Data.dailyHighScore, DailyTargetScore));
+            }
+            else if (_currentMode == GameMode.Gravity)
+            {
+                blockSpawner.SetDeterministicSeed(null);
+                gridManager.ResetBoard();
+                hudUI.SetLevelObjectiveText("GRAVITY MODE  |  BLOCKS FALL & CASCADE!");
+                hudUI.SetBestScore(saveManager.Data.gravityHighScore);
             }
             else
             {
+                blockSpawner.SetDeterministicSeed(null);
                 gridManager.ResetBoard();
                 hudUI.SetLevelObjectiveText(string.Empty);
+                hudUI.SetBestScore(saveManager.Data.highScore);
             }
 
             hudUI.SetScore(0, instant: true);
-            hudUI.SetBestScore(saveManager.Data.highScore);
             hudUI.SetGold(saveManager.Data.gold, animate: false);
             hudUI.RefreshBoosterButtons(boosterManager, saveManager.Data.gold);
 
             blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
             holdSlotManager.RefreshVisual();
+        }
+
+        private void SetupDeterministicDailyBoard(int dateSeed)
+        {
+            gridManager.ResetBoard();
+            var rng = new System.Random(dateSeed ^ 0x5A3C9E1F);
+            int colorCount = activeSkin != null ? activeSkin.ColorCount : 7;
+
+            // Place 10 deterministic starter cells in the middle 6x6 region so every player gets the exact same board
+            int placed = 0;
+            int guard = 0;
+            while (placed < 10 && guard < 80)
+            {
+                guard++;
+                int c = rng.Next(1, GridManager.GridSize - 1);
+                int r = rng.Next(1, GridManager.GridSize - 1);
+                if (gridManager.IsOccupied(c, r))
+                {
+                    continue;
+                }
+
+                int colorIdx = rng.Next(0, colorCount);
+                gridManager.PlacePresetCell(c, r, colorIdx, hasGem: false, iceHits: 0, countdownMoves: 0, bossHp: 0);
+                placed++;
+            }
+        }
+
+        private string BuildDailyHudText()
+        {
+            return $"DAILY {SaveManager.GetTodayDateKey()}  |  SCORE {_score:N0} / {DailyTargetScore:N0}";
+        }
+
+        private void StopGravityCascadeIfRunning()
+        {
+            if (_gravityCascadeCoroutine != null)
+            {
+                StopCoroutine(_gravityCascadeCoroutine);
+                _gravityCascadeCoroutine = null;
+            }
+            _isGravityCascading = false;
         }
 
         public void HandlePieceDroppedOnBoard(
@@ -520,7 +608,7 @@ namespace JellyBlockBlast.Gameplay
             DragSourceType sourceType,
             int traySlotIndex)
         {
-            if (_isGameOver || _inMainMenu || piece == null || !gridManager.CanPlace(piece.Shape, originCol, originRow))
+            if (_isGameOver || _inMainMenu || _isGravityCascading || piece == null || !gridManager.CanPlace(piece.Shape, originCol, originRow))
             {
                 return;
             }
@@ -554,6 +642,7 @@ namespace JellyBlockBlast.Gameplay
 
             comboSystem.OnMoveResolved(linesCleared, out int newCombo, out bool showComboPopup);
             bool jellyBurstTriggered = false;
+            bool bossHitThisTurn = false;
 
             if (linesCleared > 0)
             {
@@ -568,6 +657,7 @@ namespace JellyBlockBlast.Gameplay
                     newCombo);
 
                 jellyBurstTriggered = clearResult.JellyBurstClusters > 0;
+                bossHitThisTurn = clearResult.ClearSummary.BossHits > 0;
                 ProcessClearRewardsAndFeedback(clearResult, centerWorld, newCombo, showComboPopup, feverMult);
 
                 // Fever Mode mini-splash: clears 2 random adjacent occupied cells (or cracks Ice)
@@ -576,6 +666,7 @@ namespace JellyBlockBlast.Gameplay
                     int splashed = gridManager.TriggerFeverMiniSplash(_placedCellsBuffer, 2, out CellClearSummary splashSum);
                     if (splashed > 0)
                     {
+                        if (splashSum.BossHits > 0) bossHitThisTurn = true;
                         if (_currentMode == GameMode.Level && splashSum.GemsCollected > 0)
                         {
                             levelController.RecordClearedGems(splashSum.GemsCollected);
@@ -610,7 +701,26 @@ namespace JellyBlockBlast.Gameplay
                 audioManager?.SetBgmPitch(1.0f);
             }
 
-            // 3. Level Mode: update objectives & check Victory BEFORE ticking Countdown Bombs
+            // 2c. Gravity Cascade Mode: drop blocks downward and auto-cascade any newly formed lines
+            if (_currentMode == GameMode.Gravity && linesCleared > 0)
+            {
+                gridManager.ApplyGravityDownward();
+                gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
+                if (_completedRowsBuffer.Count + _completedColsBuffer.Count > 0)
+                {
+                    _isGravityCascading = true;
+                    dragController.SetEnabled(false);
+                    _gravityCascadeCoroutine = StartCoroutine(RunGravityCascadeRoutine(piece.ColorIndex, feverMult));
+                    return;
+                }
+            }
+
+            FinalizeMoveAfterResolution(bossHitThisTurn);
+        }
+
+        private void FinalizeMoveAfterResolution(bool bossHitThisTurn)
+        {
+            // 3. Level Mode: update objectives, check Victory, advance Moving Pet Boss, tick Countdown Bombs
             if (_currentMode == GameMode.Level)
             {
                 hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
@@ -618,6 +728,21 @@ namespace JellyBlockBlast.Gameplay
                 {
                     TriggerLevelVictory();
                     return;
+                }
+
+                // Mischievous Jelly Cat Mini-Boss hops 1 orthogonal cell if not hit this turn
+                if (!bossHitThisTurn && gridManager.HasAliveBoss())
+                {
+                    if (gridManager.TryAdvanceBossAfterMove(out Vector2Int fromCell, out Vector2Int _, out bool leftFrost))
+                    {
+                        if (leftFrost)
+                        {
+                            Vector3 frostPos = gridManager.GetCellWorldPosition(fromCell.x, fromCell.y);
+                            hudUI.ShowPopupAtWorld("FROST!", new Color(0.65f, 0.94f, 1.0f, 1f), frostPos, fontSize: 38, yOffset: 24f);
+                            hudUI.SpawnBurstAtWorld(frostPos, new Color(0.75f, 0.96f, 1.0f, 1f), 8);
+                        }
+                        hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
+                    }
                 }
 
                 // Tick remaining Countdown Bombs by 1 move
@@ -631,6 +756,15 @@ namespace JellyBlockBlast.Gameplay
                     }
                     hudUI.TriggerBoardShake(26f, 0.28f);
                     TriggerLevelFailure("COUNTDOWN BOMB EXPLODED!");
+                    return;
+                }
+            }
+            else if (_currentMode == GameMode.DailyChallenge)
+            {
+                hudUI.SetLevelObjectiveText(BuildDailyHudText());
+                if (!_dailyWonThisRun && _score >= DailyTargetScore)
+                {
+                    TriggerDailyVictory();
                     return;
                 }
             }
@@ -650,6 +784,119 @@ namespace JellyBlockBlast.Gameplay
 
             // 5. Evaluate Game Over / Level Failed
             CheckForGameOver();
+        }
+
+        private IEnumerator RunGravityCascadeRoutine(int fallbackColorIndex, int feverMult)
+        {
+            int cascadeStep = 1;
+            while (cascadeStep < 16)
+            {
+                yield return new WaitForSeconds(0.22f);
+                if (!ExecuteSingleGravityCascadeStep(cascadeStep, fallbackColorIndex, feverMult))
+                {
+                    break;
+                }
+                cascadeStep++;
+            }
+
+            _gravityCascadeCoroutine = null;
+            _isGravityCascading = false;
+            if (!_isGameOver && !_inMainMenu)
+            {
+                dragController.SetEnabled(true);
+                FinalizeMoveAfterResolution(bossHitThisTurn: false);
+            }
+        }
+
+        /// <summary>
+        /// Synchronously flushes any pending Gravity Cascade chain (returns total cascade clears triggered).
+        /// Useful for deterministic verification and immediate board settlement.
+        /// </summary>
+        public int FlushGravityCascadeImmediate(int fallbackColorIndex = 0)
+        {
+            StopGravityCascadeIfRunning();
+            int feverMult = comboSystem.ActiveRewardMultiplier;
+            int totalCascadeSteps = 0;
+            int step = 1;
+            while (step < 16)
+            {
+                gridManager.ApplyGravityDownward();
+                if (!ExecuteSingleGravityCascadeStep(step, fallbackColorIndex, feverMult))
+                {
+                    break;
+                }
+                totalCascadeSteps++;
+                step++;
+            }
+
+            if (!_isGameOver && !_inMainMenu)
+            {
+                dragController.SetEnabled(true);
+            }
+            return totalCascadeSteps;
+        }
+
+        private bool ExecuteSingleGravityCascadeStep(int cascadeStep, int fallbackColorIndex, int feverMult)
+        {
+            gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
+            int cascadeLines = _completedRowsBuffer.Count + _completedColsBuffer.Count;
+            if (cascadeLines <= 0)
+            {
+                return false;
+            }
+
+            int cascadeMultiplier = cascadeStep + 1; // x2, x3, x4...
+            _cascadeAnchorBuffer.Clear();
+            ClearResolutionResult res = specialBlockResolver.ResolveClears(
+                gridManager,
+                _completedRowsBuffer,
+                _completedColsBuffer,
+                _cascadeAnchorBuffer,
+                fallbackColorIndex,
+                comboSystem.CurrentCombo + cascadeStep);
+
+            Vector3 boardCenter = gridManager.GridAreaRect.position;
+            audioManager?.PlayLineClear(comboSystem.CurrentCombo + cascadeMultiplier);
+
+            int cascadePts = (cascadeLines * 120 * cascadeMultiplier + res.JellyBurstExtraCells * 50) * feverMult;
+            AddScore(cascadePts);
+
+            int cascadeGold = (cascadeLines * 6 + cascadeMultiplier * 5) * feverMult;
+            if (cascadeGold > 0)
+            {
+                _goldEarnedThisRun += cascadeGold;
+                saveManager.AddGold(cascadeGold, flushImmediately: false);
+            }
+
+            Color cascColor = cascadeMultiplier >= 3
+                ? new Color(0.35f, 0.96f, 1.0f, 1f)
+                : new Color(1.0f, 0.80f, 0.24f, 1f);
+            hudUI.ShowPopupAtWorld($"CASCADE x{cascadeMultiplier}!", cascColor, boardCenter, fontSize: 60, yOffset: 54f);
+            hudUI.ShowPopupAtWorld($"+{cascadePts}", Color.white, boardCenter, fontSize: 44, yOffset: -6f);
+            hudUI.SpawnBurstAtWorld(boardCenter, cascColor, 16);
+            hudUI.TriggerBoardShake(14f + cascadeStep * 3f, 0.20f);
+
+            // Charge Fever meter on auto-cascades too!
+            if (!comboSystem.IsFeverActive)
+            {
+                comboSystem.AdvanceFeverAfterMove(
+                    wasFeverActiveBeforeMove: false,
+                    linesCleared: cascadeLines,
+                    comboLevel: cascadeMultiplier,
+                    jellyBurstTriggered: res.JellyBurstClusters > 0,
+                    out bool feverActivated,
+                    out _);
+
+                if (feverActivated)
+                {
+                    audioManager?.PlayFeverActivate();
+                    audioManager?.SetBgmPitch(1.08f);
+                    hudUI.ShowPopupAtWorld("FEVER MODE x3!", new Color(1.0f, 0.38f, 0.78f, 1f), boardCenter, fontSize: 66, yOffset: 112f);
+                }
+            }
+
+            gridManager.ApplyGravityDownward();
+            return true;
         }
 
         private void ProcessClearRewardsAndFeedback(
@@ -681,11 +928,31 @@ namespace JellyBlockBlast.Gameplay
                 + clearResult.SpecialExtraCells * 25
                 + summary.CountdownBombsDefused * 150
                 + summary.GemsCollected * 50
-                + summary.IceBroken * 40) * comboMultiplier * feverMult;
+                + summary.IceBroken * 40
+                + summary.BossHits * 100
+                + (summary.BossDefeated ? 250 : 0)) * comboMultiplier * feverMult;
 
             if (clearPoints > 0)
             {
                 AddScore(clearPoints);
+            }
+
+            if (summary.BossHits > 0)
+            {
+                Vector3 bossWorld = gridManager.GetCellWorldPosition(summary.LastBossHitCell.x, summary.LastBossHitCell.y);
+                if (summary.BossDefeated)
+                {
+                    audioManager?.PlayPurchaseOrDecorPop();
+                    hudUI.ShowPopupAtWorld("BOSS DEFEATED!", new Color(1.0f, 0.86f, 0.22f, 1f), bossWorld, fontSize: 60, yOffset: 92f);
+                    hudUI.SpawnBurstAtWorld(bossWorld, new Color(1.0f, 0.84f, 0.22f, 1f), 24);
+                    hudUI.TriggerBoardShake(22f, 0.26f);
+                }
+                else
+                {
+                    audioManager?.PlayBombBoom();
+                    hudUI.ShowPopupAtWorld("BONK! -1 HP", new Color(1.0f, 0.36f, 0.78f, 1f), bossWorld, fontSize: 54, yOffset: 80f);
+                    hudUI.TriggerBoardShake(18f, 0.22f);
+                }
             }
 
             int goldEarned = (linesCleared * 5
@@ -850,11 +1117,37 @@ namespace JellyBlockBlast.Gameplay
                 + smashRes.ClearSummary.IceCracked * 20
                 + smashRes.ClearSummary.IceBroken * 40
                 + smashRes.ClearSummary.GemsCollected * 50
-                + smashRes.ClearSummary.CountdownBombsDefused * 150;
+                + smashRes.ClearSummary.CountdownBombsDefused * 150
+                + smashRes.ClearSummary.BossHits * 100
+                + (smashRes.ClearSummary.BossDefeated ? 250 : 0);
 
             if (smashScore > 0) AddScore(smashScore);
 
-            if (_currentMode == GameMode.Level)
+            if (smashRes.ClearSummary.BossHits > 0)
+            {
+                Vector3 bossWorld = gridManager.GetCellWorldPosition(smashRes.ClearSummary.LastBossHitCell.x, smashRes.ClearSummary.LastBossHitCell.y);
+                hudUI.ShowPopupAtWorld(
+                    smashRes.ClearSummary.BossDefeated ? "BOSS DEFEATED!" : "BONK! -1 HP",
+                    smashRes.ClearSummary.BossDefeated ? new Color(1.0f, 0.86f, 0.22f, 1f) : new Color(1.0f, 0.36f, 0.78f, 1f),
+                    bossWorld,
+                    fontSize: 56,
+                    yOffset: 94f);
+            }
+
+            if (_currentMode == GameMode.Gravity)
+            {
+                gridManager.ApplyGravityDownward();
+            }
+            else if (_currentMode == GameMode.DailyChallenge)
+            {
+                hudUI.SetLevelObjectiveText(BuildDailyHudText());
+                if (!_dailyWonThisRun && _score >= DailyTargetScore)
+                {
+                    TriggerDailyVictory();
+                    return true;
+                }
+            }
+            else if (_currentMode == GameMode.Level)
             {
                 if (smashRes.ClearSummary.GemsCollected > 0)
                 {
@@ -955,6 +1248,33 @@ namespace JellyBlockBlast.Gameplay
             {
                 _beatBestThisRun = true;
             }
+            else if (_currentMode == GameMode.Gravity && saveManager.TryUpdateGravityHighScore(_score))
+            {
+                _beatBestThisRun = true;
+            }
+        }
+
+        private void TriggerDailyVictory()
+        {
+            _dailyWonThisRun = true;
+            _isGameOver = true;
+            audioManager?.SetBgmPitch(1.0f);
+            audioManager?.PlayLevelWin();
+            boosterManager.CancelTargeting();
+            dragController.SetEnabled(false);
+
+            saveManager.RecordDailyVictory(_score, DailyGoldReward, DailyBonusStars, out bool firstCompletion);
+            saveManager.FlushIfDirty();
+            mainMenuUI?.Refresh(saveManager);
+
+            levelResultUI.ShowDailyVictory(
+                SaveManager.GetTodayDateKey(),
+                _score,
+                DailyGoldReward,
+                DailyBonusStars,
+                saveManager.Data.dailyStreak,
+                firstCompletion,
+                StartDailyChallenge);
         }
 
         private void TriggerLevelVictory()
@@ -1029,13 +1349,26 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
+            if (_currentMode == GameMode.DailyChallenge)
+            {
+                _isGameOver = true;
+                audioManager?.SetBgmPitch(1.0f);
+                audioManager?.PlayGameOver();
+                boosterManager.CancelTargeting();
+                dragController.SetEnabled(false);
+                saveManager.FlushIfDirty();
+                levelResultUI.ShowDailyFailure(SaveManager.GetTodayDateKey(), _score, DailyTargetScore, StartDailyChallenge);
+                return;
+            }
+
             _isGameOver = true;
             audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
             saveManager.FlushIfDirty();
-            gameOverUI.Show(_score, saveManager.Data.highScore, _goldEarnedThisRun, _beatBestThisRun);
+            int bestForMode = _currentMode == GameMode.Gravity ? saveManager.Data.gravityHighScore : saveManager.Data.highScore;
+            gameOverUI.Show(_score, bestForMode, _goldEarnedThisRun, _beatBestThisRun);
         }
 
         private Vector3 ComputeCellsCenterWorld(List<Vector2Int> cells)

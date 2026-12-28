@@ -67,6 +67,8 @@ namespace JellyBlockBlast.UI
         private float _goldPunchTimer;
         private bool _isFeverActive;
         private float _feverPulseTime;
+        private bool _hasObjectiveBanner;
+        private int _lastComboValue;
         private bool _isInitialized;
 
         public void SetReferences(
@@ -404,14 +406,18 @@ namespace JellyBlockBlast.UI
 
         public void SetLevelObjectiveText(string objectiveText)
         {
-            bool hasObj = !string.IsNullOrEmpty(objectiveText);
+            _hasObjectiveBanner = !string.IsNullOrEmpty(objectiveText);
             if (objectiveBannerObj != null)
             {
-                objectiveBannerObj.SetActive(hasObj);
+                objectiveBannerObj.SetActive(_hasObjectiveBanner);
             }
-            if (objectiveBannerText != null && hasObj)
+            if (objectiveBannerText != null && _hasObjectiveBanner)
             {
                 objectiveBannerText.text = objectiveText;
+            }
+            if (comboBadgeRect != null)
+            {
+                comboBadgeRect.gameObject.SetActive(!_hasObjectiveBanner && _lastComboValue >= 1);
             }
         }
 
@@ -505,12 +511,13 @@ namespace JellyBlockBlast.UI
 
         public void SetComboState(int combo, int graceMovesRemaining)
         {
+            _lastComboValue = combo;
             if (comboBadgeRect == null)
             {
                 return;
             }
 
-            bool active = combo >= 1;
+            bool active = combo >= 1 && !_hasObjectiveBanner;
             comboBadgeRect.gameObject.SetActive(active);
             if (!active)
             {

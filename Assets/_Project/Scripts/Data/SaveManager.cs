@@ -84,6 +84,9 @@ namespace JellyBlockBlast.Data
             if (Data.unlockedRoomItemIds == null) Data.unlockedRoomItemIds = new List<string>();
             if (Data.completedRoomIds == null) Data.completedRoomIds = new List<string>();
             if (Data.spentStars < 0) Data.spentStars = 0;
+            if (Data.bonusStars < 0) Data.bonusStars = 0;
+            if (Data.dailyStreak < 0) Data.dailyStreak = 0;
+            if (Data.lastCompletedDailyDate == null) Data.lastCompletedDailyDate = string.Empty;
 
             RecalculateTotalStars();
         }
@@ -95,7 +98,7 @@ namespace JellyBlockBlast.Data
             {
                 sum += Mathf.Clamp(Data.levelStars[i], 0, 3);
             }
-            Data.totalStars = sum;
+            Data.totalStars = sum + Mathf.Max(0, Data.bonusStars);
         }
 
         public void MarkDirty()
@@ -201,6 +204,63 @@ namespace JellyBlockBlast.Data
             _isDirty = true;
             OnHighScoreChanged?.Invoke(Data.highScore);
             return true;
+        }
+
+        public bool TryUpdateGravityHighScore(int score)
+        {
+            if (score <= Data.gravityHighScore) return false;
+            Data.gravityHighScore = score;
+            _isDirty = true;
+            OnHighScoreChanged?.Invoke(Data.gravityHighScore);
+            return true;
+        }
+
+        public static string GetTodayDateKey()
+        {
+            return DateTime.Now.ToString("yyyy-MM-dd");
+        }
+
+        public static int GetTodaySeed()
+        {
+            return int.Parse(DateTime.Now.ToString("yyyyMMdd"));
+        }
+
+        public bool IsDailyCompletedToday()
+        {
+            return Data != null && Data.lastCompletedDailyDate == GetTodayDateKey();
+        }
+
+        /// <summary>
+        /// Records Daily Challenge victory. Grants Gold + Bonus Stars & increments dailyStreak once per calendar day.
+        /// </summary>
+        public bool RecordDailyVictory(int finalScore, int goldReward, int bonusStarsReward, out bool firstCompletionToday)
+        {
+            string today = GetTodayDateKey();
+            firstCompletionToday = Data.lastCompletedDailyDate != today;
+
+            if (finalScore > Data.dailyHighScore)
+            {
+                Data.dailyHighScore = finalScore;
+            }
+
+            if (firstCompletionToday)
+            {
+                string yesterday = DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd");
+                Data.dailyStreak = Data.lastCompletedDailyDate == yesterday ? Data.dailyStreak + 1 : 1;
+                Data.lastCompletedDailyDate = today;
+
+                if (goldReward > 0) Data.gold += goldReward;
+                if (bonusStarsReward > 0) Data.bonusStars += bonusStarsReward;
+                RecalculateTotalStars();
+            }
+
+            Save();
+            if (firstCompletionToday)
+            {
+                OnGoldChanged?.Invoke(Data.gold);
+                OnStarsChanged?.Invoke(AvailableStars);
+            }
+            return firstCompletionToday;
         }
 
         public int GetLevelStars(int levelNumber)
