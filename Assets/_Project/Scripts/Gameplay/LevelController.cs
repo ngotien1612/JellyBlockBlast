@@ -8,7 +8,7 @@ namespace JellyBlockBlast.Gameplay
 {
     public class LevelController : MonoBehaviour
     {
-        private readonly List<LevelDefinition> _levels = new List<LevelDefinition>(20);
+        private readonly List<LevelDefinition> _levels = new List<LevelDefinition>(120);
         private readonly StringBuilder _sb = new StringBuilder(96);
 
         public int TotalLevels => _levels.Count;

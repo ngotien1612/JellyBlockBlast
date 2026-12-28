@@ -8,7 +8,7 @@ namespace JellyBlockBlast.Data
     public class SaveManager : MonoBehaviour
     {
         private const string SaveFileName = "save.json";
-        public const int TotalLevelCount = 20;
+        public const int TotalLevelCount = 120;
 
         public SaveData Data { get; private set; } = new SaveData();
 

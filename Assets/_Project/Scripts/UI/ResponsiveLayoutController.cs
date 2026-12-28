@@ -24,6 +24,7 @@ namespace JellyBlockBlast.UI
         [Header("Modal Overlays (Safe-Area Responsive)")]
         [SerializeField] private RoomDecorUI roomDecorUI;
         [SerializeField] private SettingsUI settingsUI;
+        [SerializeField] private MainMenuUI mainMenuUI;
         [SerializeField] private RectTransform shopCardRect;
         [SerializeField] private RectTransform menuCardRect;
 
@@ -159,6 +160,11 @@ namespace JellyBlockBlast.UI
             Vector2 safeSize = new Vector2(w, h);
             roomDecorUI?.ApplyResponsiveLayout(IsLandscape, safeSize);
             settingsUI?.ApplyResponsiveLayout(safeSize);
+            if (mainMenuUI == null && menuCardRect != null)
+            {
+                mainMenuUI = menuCardRect.GetComponentInParent<MainMenuUI>();
+            }
+            mainMenuUI?.ApplyLevelSelectResponsiveLayout(IsLandscape, safeSize);
 
             if (shopCardRect != null)
             {

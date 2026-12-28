@@ -7,9 +7,13 @@ namespace JellyBlockBlast.UI
 {
     public class MainMenuUI : MonoBehaviour
     {
+        public const int LevelsPerPage = 20;
+
         [Header("Root & Panels")]
         [SerializeField] private GameObject rootPanel;
         [SerializeField] private GameObject levelSelectOverlay;
+        [SerializeField] private RectTransform levelSelectCardRect;
+        [SerializeField] private GridLayoutGroup levelsGridLayout;
         [SerializeField] private Text titleText;
         [SerializeField] private Text subtitleText;
         [SerializeField] private Text goldText;
@@ -30,7 +34,12 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button closeLevelSelectButton;
 
-        [Header("Level Select Grid (20 Buttons)")]
+        [Header("Phase 7: Level Select Pagination")]
+        [SerializeField] private Button prevPageButton;
+        [SerializeField] private Button nextPageButton;
+        [SerializeField] private Text pageIndicatorText;
+
+        [Header("Level Select Grid (20 Pooled Buttons)")]
         [SerializeField] private Button[] levelButtons;
         [SerializeField] private Image[] levelButtonBgs;
         [SerializeField] private Text[] levelNumberTexts;
@@ -43,9 +52,14 @@ namespace JellyBlockBlast.UI
         private Action _onOpenDecorRoom;
         private Action _onOpenShop;
         private Action _onOpenSettings;
+        private SaveManager _cachedSaveManager;
         private int _highestUnlocked = 1;
+        private int _currentPage;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
+        public bool IsLevelSelectOpen => levelSelectOverlay != null && levelSelectOverlay.activeSelf;
+        public int CurrentPage => _currentPage;
+        public int TotalPages => Mathf.Max(1, Mathf.CeilToInt(SaveManager.TotalLevelCount / (float)LevelsPerPage));
 
         public void SetReferences(
             GameObject root,
@@ -100,6 +114,20 @@ namespace JellyBlockBlast.UI
             dailyChallengeButton = dailyBtn;
             dailyChallengeLabel = dailyLabel;
             dailyCompletedBadge = dailyDoneBadge;
+        }
+
+        public void SetPhase7PaginationReferences(
+            Button prevBtn,
+            Button nextBtn,
+            Text pageTxt,
+            RectTransform lvlSelectCard,
+            GridLayoutGroup gridLayout)
+        {
+            prevPageButton = prevBtn;
+            nextPageButton = nextBtn;
+            pageIndicatorText = pageTxt;
+            levelSelectCardRect = lvlSelectCard;
+            levelsGridLayout = gridLayout;
         }
 
         public void Initialize(
@@ -165,24 +193,63 @@ namespace JellyBlockBlast.UI
                 closeLevelSelectButton.onClick.AddListener(CloseLevelSelect);
             }
 
+            EnsurePaginationResolved();
+            if (prevPageButton != null)
+            {
+                prevPageButton.onClick.RemoveAllListeners();
+                prevPageButton.onClick.AddListener(PrevPage);
+            }
+            if (nextPageButton != null)
+            {
+                nextPageButton.onClick.RemoveAllListeners();
+                nextPageButton.onClick.AddListener(NextPage);
+            }
+
             if (levelButtons != null)
             {
                 for (int i = 0; i < levelButtons.Length; i++)
                 {
-                    int lvlNum = i + 1;
+                    int slotIdx = i;
                     if (levelButtons[i] != null)
                     {
                         levelButtons[i].onClick.RemoveAllListeners();
                         levelButtons[i].onClick.AddListener(() =>
                         {
-                            CloseLevelSelect();
-                            _onPlayLevel?.Invoke(lvlNum);
+                            int lvlNum = _currentPage * LevelsPerPage + slotIdx + 1;
+                            if (lvlNum <= SaveManager.TotalLevelCount)
+                            {
+                                CloseLevelSelect();
+                                _onPlayLevel?.Invoke(lvlNum);
+                            }
                         });
                     }
                 }
             }
 
             CloseLevelSelect();
+        }
+
+        private void EnsurePaginationResolved()
+        {
+            if (levelSelectOverlay == null) return;
+            Transform card = levelSelectCardRect != null
+                ? levelSelectCardRect
+                : levelSelectOverlay.transform.Find("LevelSelectCard");
+            if (card == null) return;
+
+            if (levelSelectCardRect == null) levelSelectCardRect = card as RectTransform;
+            if (levelsGridLayout == null)
+            {
+                Transform gridTr = card.Find("LevelsGrid");
+                if (gridTr != null) levelsGridLayout = gridTr.GetComponent<GridLayoutGroup>();
+            }
+            Transform pagBar = card.Find("PaginationBar");
+            if (pagBar != null)
+            {
+                if (prevPageButton == null) prevPageButton = pagBar.Find("PrevPageBtn")?.GetComponent<Button>();
+                if (nextPageButton == null) nextPageButton = pagBar.Find("NextPageBtn")?.GetComponent<Button>();
+                if (pageIndicatorText == null) pageIndicatorText = pagBar.Find("PageIndicatorText")?.GetComponent<Text>();
+            }
         }
 
         public void Show()
@@ -205,10 +272,13 @@ namespace JellyBlockBlast.UI
 
         public void OpenLevelSelect()
         {
+            // Auto-jump to the page containing the player's current highest unlocked level
+            _currentPage = Mathf.Clamp((_highestUnlocked - 1) / LevelsPerPage, 0, TotalPages - 1);
             if (levelSelectOverlay != null)
             {
                 levelSelectOverlay.SetActive(true);
             }
+            RefreshLevelSelectPage();
         }
 
         public void CloseLevelSelect()
@@ -219,6 +289,30 @@ namespace JellyBlockBlast.UI
             }
         }
 
+        public void GoToPage(int pageIndex)
+        {
+            _currentPage = Mathf.Clamp(pageIndex, 0, TotalPages - 1);
+            RefreshLevelSelectPage();
+        }
+
+        public void PrevPage()
+        {
+            if (_currentPage > 0)
+            {
+                _currentPage--;
+                RefreshLevelSelectPage();
+            }
+        }
+
+        public void NextPage()
+        {
+            if (_currentPage < TotalPages - 1)
+            {
+                _currentPage++;
+                RefreshLevelSelectPage();
+            }
+        }
+
         public void Refresh(SaveManager saveManager)
         {
             if (saveManager == null || saveManager.Data == null)
@@ -226,6 +320,7 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
+            _cachedSaveManager = saveManager;
             SaveData data = saveManager.Data;
             _highestUnlocked = Mathf.Clamp(data.highestUnlockedLevel, 1, SaveManager.TotalLevelCount);
 
@@ -257,52 +352,145 @@ namespace JellyBlockBlast.UI
                 dailyCompletedBadge.SetActive(saveManager.IsDailyCompletedToday());
             }
 
-            if (levelButtons != null)
-            {
-                for (int i = 0; i < levelButtons.Length; i++)
-                {
-                    int lvlNum = i + 1;
-                    bool unlocked = lvlNum <= _highestUnlocked;
-                    int stars = saveManager.GetLevelStars(lvlNum);
+            RefreshLevelSelectPage();
+        }
 
-                    if (levelButtons[i] != null)
+        public void RefreshLevelSelectPage()
+        {
+            EnsurePaginationResolved();
+            int totalPages = TotalPages;
+            _currentPage = Mathf.Clamp(_currentPage, 0, totalPages - 1);
+
+            int startLvl = _currentPage * LevelsPerPage + 1;
+            int endLvl = Mathf.Min(SaveManager.TotalLevelCount, startLvl + LevelsPerPage - 1);
+
+            if (pageIndicatorText != null)
+            {
+                pageIndicatorText.text = $"PAGE {_currentPage + 1} / {totalPages}  •  LVL {startLvl}-{endLvl}";
+            }
+            if (prevPageButton != null)
+            {
+                prevPageButton.interactable = _currentPage > 0;
+            }
+            if (nextPageButton != null)
+            {
+                nextPageButton.interactable = _currentPage < totalPages - 1;
+            }
+
+            if (levelButtons == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < levelButtons.Length; i++)
+            {
+                int lvlNum = startLvl + i;
+                bool inRange = lvlNum <= SaveManager.TotalLevelCount;
+
+                if (levelButtons[i] != null)
+                {
+                    levelButtons[i].gameObject.SetActive(inRange);
+                }
+                if (!inRange)
+                {
+                    continue;
+                }
+
+                bool unlocked = lvlNum <= _highestUnlocked;
+                bool isBoss = (lvlNum % 5 == 0);
+                int stars = _cachedSaveManager != null ? _cachedSaveManager.GetLevelStars(lvlNum) : 0;
+
+                if (levelButtons[i] != null)
+                {
+                    levelButtons[i].interactable = unlocked;
+                }
+
+                if (levelButtonBgs != null && i < levelButtonBgs.Length && levelButtonBgs[i] != null)
+                {
+                    if (!unlocked)
                     {
-                        levelButtons[i].interactable = unlocked;
+                        levelButtonBgs[i].color = isBoss
+                            ? new Color(0.22f, 0.14f, 0.32f, 0.80f)
+                            : new Color(0.14f, 0.16f, 0.28f, 0.72f);
                     }
-                    if (levelButtonBgs != null && i < levelButtonBgs.Length && levelButtonBgs[i] != null)
+                    else if (lvlNum == _highestUnlocked)
                     {
-                        if (!unlocked)
-                        {
-                            levelButtonBgs[i].color = new Color(0.14f, 0.16f, 0.28f, 0.72f);
-                        }
-                        else if (lvlNum == _highestUnlocked)
-                        {
-                            levelButtonBgs[i].color = new Color(0.24f, 0.62f, 0.96f, 1f);
-                        }
-                        else
-                        {
-                            levelButtonBgs[i].color = new Color(0.22f, 0.28f, 0.54f, 0.98f);
-                        }
+                        levelButtonBgs[i].color = isBoss
+                            ? new Color(0.72f, 0.24f, 0.78f, 1f)
+                            : new Color(0.24f, 0.62f, 0.96f, 1f);
                     }
-                    if (levelNumberTexts != null && i < levelNumberTexts.Length && levelNumberTexts[i] != null)
+                    else if (isBoss)
                     {
-                        levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : $"LVL {lvlNum}";
-                        levelNumberTexts[i].color = unlocked ? Color.white : new Color(0.55f, 0.60f, 0.76f, 0.78f);
+                        levelButtonBgs[i].color = new Color(0.40f, 0.20f, 0.56f, 0.98f);
                     }
-                    if (levelStarTexts != null && i < levelStarTexts.Length && levelStarTexts[i] != null)
+                    else
                     {
-                        if (!unlocked)
-                        {
-                            levelStarTexts[i].text = "LOCKED";
-                            levelStarTexts[i].color = new Color(0.48f, 0.52f, 0.68f, 0.65f);
-                        }
-                        else
-                        {
-                            levelStarTexts[i].text = stars == 3 ? "★★★" : (stars == 2 ? "★★☆" : (stars == 1 ? "★☆☆" : "☆☆☆"));
-                            levelStarTexts[i].color = stars > 0 ? new Color(1.0f, 0.84f, 0.22f, 1f) : new Color(0.66f, 0.74f, 0.92f, 0.75f);
-                        }
+                        levelButtonBgs[i].color = new Color(0.22f, 0.28f, 0.54f, 0.98f);
                     }
                 }
+
+                if (levelNumberTexts != null && i < levelNumberTexts.Length && levelNumberTexts[i] != null)
+                {
+                    levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : $"LVL {lvlNum}";
+                    levelNumberTexts[i].color = unlocked
+                        ? Color.white
+                        : (isBoss ? new Color(0.84f, 0.66f, 0.92f, 0.85f) : new Color(0.55f, 0.60f, 0.76f, 0.78f));
+                }
+
+                if (levelStarTexts != null && i < levelStarTexts.Length && levelStarTexts[i] != null)
+                {
+                    if (!unlocked)
+                    {
+                        levelStarTexts[i].text = isBoss ? "BOSS" : "LOCKED";
+                        levelStarTexts[i].color = isBoss
+                            ? new Color(0.95f, 0.62f, 0.34f, 0.82f)
+                            : new Color(0.48f, 0.52f, 0.68f, 0.65f);
+                    }
+                    else if (stars > 0)
+                    {
+                        levelStarTexts[i].text = stars == 3 ? "★★★" : (stars == 2 ? "★★☆" : "★☆☆");
+                        levelStarTexts[i].color = new Color(1.0f, 0.84f, 0.22f, 1f);
+                    }
+                    else
+                    {
+                        levelStarTexts[i].text = isBoss ? "BOSS" : "☆☆☆";
+                        levelStarTexts[i].color = isBoss
+                            ? new Color(1.0f, 0.74f, 0.32f, 1f)
+                            : new Color(0.66f, 0.74f, 0.92f, 0.75f);
+                    }
+                }
+            }
+        }
+
+        public void ApplyLevelSelectResponsiveLayout(bool isLandscape, Vector2 safeRootSize)
+        {
+            EnsurePaginationResolved();
+            if (levelSelectCardRect == null) return;
+
+            float availW = Mathf.Max(220f, safeRootSize.x - 40f);
+            float availH = Mathf.Max(240f, safeRootSize.y - 44f);
+            float cw = isLandscape
+                ? Mathf.Clamp(availW, Mathf.Min(640f, availW), 780f)
+                : Mathf.Clamp(availW, Mathf.Min(520f, availW), 700f);
+            float ch = isLandscape
+                ? Mathf.Clamp(availH, Mathf.Min(560f, availH), 680f)
+                : Mathf.Clamp(availH, Mathf.Min(620f, availH), 780f);
+            levelSelectCardRect.sizeDelta = new Vector2(cw, ch);
+
+            if (levelsGridLayout != null)
+            {
+                const int cols = 5;
+                const int rows = 4;
+                float gridW = cw * 0.90f;
+                float gridH = ch * 0.72f;
+                float spX = 10f;
+                float spY = 10f;
+                levelsGridLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+                levelsGridLayout.constraintCount = cols;
+                levelsGridLayout.spacing = new Vector2(spX, spY);
+                float cellW = Mathf.Max(52f, (gridW - spX * (cols - 1)) / cols);
+                float cellH = Mathf.Max(52f, (gridH - spY * (rows - 1)) / rows);
+                levelsGridLayout.cellSize = new Vector2(cellW, cellH);
             }
         }
 

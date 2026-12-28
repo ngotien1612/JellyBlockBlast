@@ -104,7 +104,7 @@ namespace JellyBlockBlast.UI
             }
             if (primaryButtonLabel != null)
             {
-                primaryButtonLabel.text = hasNextLevel ? "NEXT LEVEL" : "REPLAY LVL 20";
+                primaryButtonLabel.text = hasNextLevel ? "NEXT LEVEL" : $"REPLAY LVL {levelNumber}";
             }
 
             OpenWithAnimation();
