@@ -87,8 +87,23 @@ namespace JellyBlockBlast.Core
     }
 
     /// <summary>
+    /// Universal procedural obstacle sprites decoupled from player BlockSkinSO assets.
+    /// </summary>
+    public struct ObstacleSpriteSet
+    {
+        public Sprite BossSprite;
+        public Sprite IceIntactSprite;
+        public Sprite IceCrackedSprite;
+        public Sprite IceComboFrameIntactSprite;
+        public Sprite IceComboFrameCrackedSprite;
+        public Sprite GemPedestalSprite;
+        public Sprite CountdownBombSprite;
+        public Sprite CountdownBombUrgentSprite;
+    }
+
+    /// <summary>
     /// Pooled visual representing a single block cell on the 8x8 board
-    /// (supports Special Blocks, 2-hit Ice, embedded Gems, and Countdown Bombs with zero runtime allocations).
+    /// (supports Special Blocks, universal 2-hit Ice, obsidian Gem pedestals, hazard Countdown Bombs, and Cat-Boss).
     /// </summary>
     public class BlockCellVisual : MonoBehaviour
     {
@@ -145,7 +160,7 @@ namespace JellyBlockBlast.Core
             Vector2 anchoredPos,
             float size,
             int bossHp = 0,
-            Sprite bossSprite = null)
+            ObstacleSpriteSet obstacles = default)
         {
             _isAnimating = false;
             _isClearing = false;
@@ -159,7 +174,7 @@ namespace JellyBlockBlast.Core
             RectTransform.sizeDelta = new Vector2(size, size);
             RectTransform.localScale = Vector3.one;
 
-            ApplyAppearance(skin, theme, colorIndex, specialType, iceHits, hasGem, countdownMoves, bossHp, bossSprite);
+            ApplyAppearance(skin, theme, colorIndex, specialType, iceHits, hasGem, countdownMoves, bossHp, obstacles);
         }
 
         public void SetLayout(Vector2 anchoredPos, float size)
@@ -184,29 +199,63 @@ namespace JellyBlockBlast.Core
             bool hasGem,
             int countdownMoves,
             int bossHp = 0,
-            Sprite bossSprite = null)
+            ObstacleSpriteSet obstacles = default)
         {
             bool isBoss = bossHp > 0;
-            Color tileTint = isBoss ? Color.white : (skin != null ? skin.GetTileTint(colorIndex) : Color.white);
-            _baseColor = tileTint;
+            bool isIce = !isBoss && iceHits > 0;
+            bool isGem = !isBoss && hasGem;
+            bool isBomb = !isBoss && countdownMoves > 0;
+            bool isObstacle = isBoss || isIce || isGem || isBomb;
 
-            BodyImage.sprite = isBoss && bossSprite != null
-                ? bossSprite
-                : (skin != null ? skin.GetCellSprite(colorIndex) : null);
-            BodyImage.color = tileTint;
+            // Universal Obstacle Rendering Rule:
+            // Obstacles NEVER render the equipped player skin underneath — they always use dedicated high-contrast visuals.
+            if (isBoss)
+            {
+                BodyImage.sprite = obstacles.BossSprite != null ? obstacles.BossSprite : (skin != null ? skin.GetCellSprite(colorIndex) : null);
+                _baseColor = Color.white;
+                BodyImage.color = Color.white;
+            }
+            else if (isGem)
+            {
+                // Pure Gem OR Combo Ice+Gem: dark obsidian stone pedestal with crisp gold/amber inner frame
+                BodyImage.sprite = obstacles.GemPedestalSprite != null ? obstacles.GemPedestalSprite : (skin != null ? skin.GetCellSprite(colorIndex) : null);
+                _baseColor = Color.white;
+                BodyImage.color = Color.white;
+            }
+            else if (isIce)
+            {
+                // Pure Ice Block (2-hit frosted crystal vs 1-hit dark cracked cryo crystal)
+                Sprite iceBody = iceHits >= 2 ? obstacles.IceIntactSprite : obstacles.IceCrackedSprite;
+                BodyImage.sprite = iceBody != null ? iceBody : (skin != null ? skin.GetCellSprite(colorIndex) : null);
+                _baseColor = Color.white;
+                BodyImage.color = Color.white;
+            }
+            else if (isBomb)
+            {
+                // Dark charcoal hazard-steel body with warning trim (bright crimson when <= 3)
+                Sprite bombBody = countdownMoves <= 3 ? obstacles.CountdownBombUrgentSprite : obstacles.CountdownBombSprite;
+                BodyImage.sprite = bombBody != null ? bombBody : (skin != null ? skin.GetCellSprite(colorIndex) : null);
+                _baseColor = Color.white;
+                BodyImage.color = Color.white;
+            }
+            else
+            {
+                // Normal player-placed block: uses equipped BlockSkinSO (Jelly, Candy, Sushi, Cozy Cats, etc.)
+                Color tileTint = skin != null ? skin.GetTileTint(colorIndex) : Color.white;
+                _baseColor = tileTint;
+                BodyImage.sprite = skin != null ? skin.GetCellSprite(colorIndex) : null;
+                BodyImage.color = tileTint;
+            }
 
-            // Ice overlay (2-hit intact vs 1-hit cracked)
+            // Frosted Ice overlay: used ONLY on Combo Ice+Gem (so the obsidian pedestal & bright gem shine through crisp frost frame)
             if (IceOverlayImage != null)
             {
-                if (!isBoss && iceHits > 0)
+                if (isIce && isGem)
                 {
                     IceOverlayImage.gameObject.SetActive(true);
-                    IceOverlayImage.sprite = iceHits >= 2
-                        ? (theme != null ? theme.iceOverlaySprite : null)
-                        : (theme != null ? theme.iceCrackedSprite : null);
-                    IceOverlayImage.color = iceHits >= 2
-                        ? new Color(0.84f, 0.96f, 1.00f, 0.86f)
-                        : new Color(0.92f, 0.98f, 1.00f, 0.78f);
+                    Sprite frameSp = iceHits >= 2 ? obstacles.IceComboFrameIntactSprite : obstacles.IceComboFrameCrackedSprite;
+                    IceOverlayImage.sprite = frameSp != null ? frameSp : (theme != null ? (iceHits >= 2 ? theme.iceOverlaySprite : theme.iceCrackedSprite) : null);
+                    IceOverlayImage.color = Color.white;
                 }
                 else
                 {
@@ -214,10 +263,10 @@ namespace JellyBlockBlast.Core
                 }
             }
 
-            // Embedded Gem icon
+            // Embedded Gem icon centered on obsidian pedestal
             if (GemIconImage != null)
             {
-                if (!isBoss && hasGem)
+                if (isGem)
                 {
                     GemIconImage.gameObject.SetActive(true);
                     GemIconImage.sprite = theme != null ? theme.gemIconSprite : null;
@@ -229,10 +278,10 @@ namespace JellyBlockBlast.Core
                 }
             }
 
-            // Special Block badge & icon
-            ApplySpecialVisual(skin, isBoss ? SpecialBlockType.None : specialType);
+            // Special Block badge & icon (only on non-obstacle player blocks)
+            ApplySpecialVisual(skin, isObstacle ? SpecialBlockType.None : specialType);
 
-            // Boss HP badge OR Countdown Bomb turn counter
+            // Corner/Center badge: Boss HP (bottom-right), 2-Hit Ice pip (bottom-right), or Countdown Bomb timer (center)
             if (CountdownBadgeImage != null && CountdownText != null)
             {
                 RectTransform badgeRt = CountdownBadgeImage.rectTransform;
@@ -247,7 +296,7 @@ namespace JellyBlockBlast.Core
                     CountdownText.text = $"♥{bossHp}";
                     CountdownText.color = new Color(1.00f, 0.94f, 0.35f, 1f);
                 }
-                else if (countdownMoves > 0)
+                else if (isBomb)
                 {
                     CountdownBadgeImage.gameObject.SetActive(true);
                     badgeRt.anchorMin = new Vector2(0.20f, 0.20f);
@@ -256,12 +305,24 @@ namespace JellyBlockBlast.Core
                     badgeRt.offsetMax = Vector2.zero;
                     bool urgent = countdownMoves <= 3;
                     CountdownBadgeImage.color = urgent
-                        ? new Color(0.88f, 0.14f, 0.18f, 0.96f)
-                        : new Color(0.14f, 0.10f, 0.20f, 0.92f);
+                        ? new Color(0.90f, 0.14f, 0.18f, 0.98f)
+                        : new Color(0.11f, 0.08f, 0.16f, 0.95f);
                     CountdownText.text = countdownMoves.ToString();
                     CountdownText.color = urgent
-                        ? new Color(1.00f, 0.96f, 0.78f, 1f)
-                        : new Color(1.00f, 0.80f, 0.28f, 1f);
+                        ? new Color(1.00f, 0.98f, 0.84f, 1f)
+                        : new Color(1.00f, 0.78f, 0.24f, 1f);
+                }
+                else if (isIce && iceHits >= 2)
+                {
+                    // Subtle crisp '2' hit pip in bottom-right corner on 2-hit Ice blocks
+                    CountdownBadgeImage.gameObject.SetActive(true);
+                    badgeRt.anchorMin = new Vector2(0.64f, 0.05f);
+                    badgeRt.anchorMax = new Vector2(0.95f, 0.36f);
+                    badgeRt.offsetMin = Vector2.zero;
+                    badgeRt.offsetMax = Vector2.zero;
+                    CountdownBadgeImage.color = new Color(0.10f, 0.40f, 0.68f, 0.94f);
+                    CountdownText.text = "2";
+                    CountdownText.color = new Color(0.94f, 0.99f, 1.00f, 1f);
                 }
                 else
                 {

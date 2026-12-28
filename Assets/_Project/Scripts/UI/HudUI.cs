@@ -12,6 +12,7 @@ namespace JellyBlockBlast.UI
     {
         [Header("HUD Text Fields")]
         [SerializeField] private Text scoreValueText;
+        [SerializeField] private Text bestLabelText;
         [SerializeField] private Text bestValueText;
         [SerializeField] private Text goldValueText;
         [SerializeField] private Text comboBadgeText;
@@ -68,6 +69,7 @@ namespace JellyBlockBlast.UI
         private bool _isFeverActive;
         private float _feverPulseTime;
         private bool _isInitialized;
+        private Image _comboBadgeBg;
 
         public void SetReferences(
             Text scoreText,
@@ -132,6 +134,11 @@ namespace JellyBlockBlast.UI
             settingsButton = settingsBtn;
         }
 
+        public void SetBestLabelText(Text labelText)
+        {
+            bestLabelText = labelText;
+        }
+
         public void SetFeverReferences(RectTransform fillRect, Image fillImg, Text statusTxt, Image boardGlow)
         {
             feverBarFillRect = fillRect;
@@ -190,12 +197,43 @@ namespace JellyBlockBlast.UI
                 _isInitialized = true;
             }
 
+            EnsureBestLabelResolved();
+            ApplyStatValuePadding(bestValueText);
+            ApplyStatValuePadding(scoreValueText);
+            ApplyStatValuePadding(goldValueText);
+            if (comboBadgeRect != null)
+            {
+                _comboBadgeBg = comboBadgeRect.GetComponent<Image>();
+            }
             EnsureFeverUiBuilt();
 
             SetComboState(0, 0);
             SetFeverState(0f, false, 0);
             SetTargetingMode(BoosterTargetingMode.None);
             SetLevelObjectiveText(string.Empty);
+        }
+
+        private void EnsureBestLabelResolved()
+        {
+            if (bestLabelText == null && bestValueText != null && bestValueText.transform.parent != null)
+            {
+                Transform cap = bestValueText.transform.parent.Find("Caption");
+                if (cap != null)
+                {
+                    bestLabelText = cap.GetComponent<Text>();
+                }
+            }
+        }
+
+        private static void ApplyStatValuePadding(Text valueText)
+        {
+            if (valueText == null) return;
+            RectTransform rt = valueText.rectTransform;
+            rt.offsetMin = new Vector2(6f, rt.offsetMin.y);
+            rt.offsetMax = new Vector2(-6f, rt.offsetMax.y);
+            valueText.resizeTextForBestFit = true;
+            valueText.resizeTextMinSize = 15;
+            valueText.resizeTextMaxSize = 28;
         }
 
         private void EnsureFeverUiBuilt()
@@ -381,12 +419,23 @@ namespace JellyBlockBlast.UI
             }
         }
 
-        public void SetBestScore(int best)
+        public void SetStatCard(string label, int value, Color? valueColor = null)
         {
+            EnsureBestLabelResolved();
+            if (bestLabelText != null && !string.IsNullOrEmpty(label))
+            {
+                bestLabelText.text = label;
+            }
             if (bestValueText != null)
             {
-                bestValueText.text = best.ToString("N0");
+                bestValueText.text = value.ToString("N0");
+                bestValueText.color = valueColor ?? Color.white;
             }
+        }
+
+        public void SetBestScore(int best)
+        {
+            SetStatCard("BEST", best, Color.white);
         }
 
         public void SetGold(int gold, bool animate)
@@ -510,19 +559,42 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            bool active = combo >= 1;
-            comboBadgeRect.gameObject.SetActive(active);
-            if (!active)
+            if (_comboBadgeBg == null)
             {
-                return;
+                _comboBadgeBg = comboBadgeRect.GetComponent<Image>();
+            }
+
+            // Always keep the middle-right Combo pill visible for symmetrical HUD balance
+            if (!comboBadgeRect.gameObject.activeSelf)
+            {
+                comboBadgeRect.gameObject.SetActive(true);
+            }
+
+            bool active = combo >= 1;
+
+            if (_comboBadgeBg != null)
+            {
+                _comboBadgeBg.color = !active
+                    ? new Color(0.11f, 0.14f, 0.28f, 0.80f)
+                    : (combo >= 4
+                        ? new Color(0.14f, 0.28f, 0.44f, 0.96f)
+                        : (combo >= 2 ? new Color(0.24f, 0.21f, 0.44f, 0.96f) : new Color(0.17f, 0.21f, 0.40f, 0.92f)));
             }
 
             if (comboBadgeText != null)
             {
-                comboBadgeText.text = combo >= 2 ? $"COMBO x{combo}" : "STREAK READY";
-                comboBadgeText.color = combo >= 4
-                    ? new Color(0.45f, 0.95f, 1.0f, 1f)
-                    : (combo >= 2 ? new Color(1.0f, 0.85f, 0.25f, 1f) : new Color(0.85f, 0.90f, 1.0f, 1f));
+                if (!active)
+                {
+                    comboBadgeText.text = "COMBO x0";
+                    comboBadgeText.color = new Color(0.62f, 0.68f, 0.84f, 0.72f);
+                }
+                else
+                {
+                    comboBadgeText.text = combo >= 2 ? $"COMBO x{combo}" : "STREAK READY";
+                    comboBadgeText.color = combo >= 4
+                        ? new Color(0.45f, 0.95f, 1.0f, 1f)
+                        : (combo >= 2 ? new Color(1.0f, 0.85f, 0.25f, 1f) : new Color(0.90f, 0.94f, 1.0f, 1f));
+                }
             }
 
             if (comboGracePips != null)
@@ -531,10 +603,12 @@ namespace JellyBlockBlast.UI
                 {
                     if (comboGracePips[i] != null)
                     {
-                        bool lit = i < graceMovesRemaining;
+                        bool lit = active && i < graceMovesRemaining;
                         comboGracePips[i].color = lit
                             ? new Color(1.0f, 0.85f, 0.25f, 1f)
-                            : new Color(0.32f, 0.36f, 0.55f, 0.65f);
+                            : (!active
+                                ? new Color(0.24f, 0.28f, 0.44f, 0.52f)
+                                : new Color(0.32f, 0.36f, 0.55f, 0.68f));
                     }
                 }
             }

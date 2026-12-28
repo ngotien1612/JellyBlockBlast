@@ -547,7 +547,6 @@ namespace JellyBlockBlast.Gameplay
                 blockSpawner.SetDeterministicSeed(null);
                 levelController.SetupLevel(_currentLevelNumber, gridManager);
                 hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(0, gridManager));
-                hudUI.SetBestScore(saveManager.Data.highScore);
             }
             else if (_currentMode == GameMode.DailyChallenge)
             {
@@ -556,7 +555,6 @@ namespace JellyBlockBlast.Gameplay
                 SetupDeterministicDailyBoard(todaySeed);
                 blockSpawner.SetDeterministicSeed(todaySeed);
                 hudUI.SetLevelObjectiveText(BuildDailyHudText());
-                hudUI.SetBestScore(Mathf.Max(saveManager.Data.dailyHighScore, DailyTargetScore));
             }
             else if (_currentMode == GameMode.Gravity)
             {
@@ -564,7 +562,6 @@ namespace JellyBlockBlast.Gameplay
                 blockSpawner.SetDeterministicSeed(null);
                 gridManager.ResetBoard();
                 hudUI.SetLevelObjectiveText("GRAVITY MODE  |  BLOCKS FALL & CASCADE!");
-                hudUI.SetBestScore(saveManager.Data.gravityHighScore);
             }
             else
             {
@@ -572,15 +569,53 @@ namespace JellyBlockBlast.Gameplay
                 blockSpawner.SetDeterministicSeed(null);
                 gridManager.ResetBoard();
                 hudUI.SetLevelObjectiveText(string.Empty);
-                hudUI.SetBestScore(saveManager.Data.highScore);
             }
 
+            RefreshModeStatCard();
             hudUI.SetScore(0, instant: true);
             hudUI.SetGold(saveManager.Data.gold, animate: false);
             hudUI.RefreshBoosterButtons(boosterManager, saveManager.Data.gold);
 
             blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
             holdSlotManager.RefreshVisual();
+        }
+
+        private void RefreshModeStatCard()
+        {
+            if (hudUI == null) return;
+
+            if (_currentMode == GameMode.Endless)
+            {
+                hudUI.SetStatCard("BEST", saveManager.Data.highScore, Color.white);
+            }
+            else if (_currentMode == GameMode.Gravity)
+            {
+                hudUI.SetStatCard("BEST", saveManager.Data.gravityHighScore, Color.white);
+            }
+            else if (_currentMode == GameMode.DailyChallenge)
+            {
+                bool reached = _score >= DailyTargetScore;
+                Color c = reached ? new Color(0.42f, 0.96f, 0.62f, 1f) : new Color(1.0f, 0.86f, 0.28f, 1f);
+                hudUI.SetStatCard("GOAL", DailyTargetScore, c);
+            }
+            else if (_currentMode == GameMode.Level)
+            {
+                LevelDefinition lvl = levelController != null ? levelController.CurrentLevel : null;
+                if (lvl != null && lvl.targetScore > 0 && _score < lvl.targetScore)
+                {
+                    hudUI.SetStatCard("GOAL", lvl.targetScore, new Color(0.56f, 0.92f, 1.0f, 1f));
+                }
+                else if (lvl != null && lvl.star3Score > 0)
+                {
+                    bool reached3Star = _score >= lvl.star3Score;
+                    Color c = reached3Star ? new Color(0.42f, 0.96f, 0.62f, 1f) : new Color(1.0f, 0.86f, 0.26f, 1f);
+                    hudUI.SetStatCard("3★ GOAL", lvl.star3Score, c);
+                }
+                else
+                {
+                    hudUI.SetStatCard("BEST", saveManager.Data.highScore, Color.white);
+                }
+            }
         }
 
         private void SetupDeterministicDailyBoard(int dateSeed)
@@ -1282,6 +1317,10 @@ namespace JellyBlockBlast.Gameplay
             {
                 _beatBestThisRun = true;
             }
+            else if (_currentMode == GameMode.Level || _currentMode == GameMode.DailyChallenge)
+            {
+                RefreshModeStatCard();
+            }
         }
 
         private void TriggerDailyVictory()
@@ -1444,7 +1483,10 @@ namespace JellyBlockBlast.Gameplay
 
         private void HandleHighScoreChanged(int bestScore)
         {
-            hudUI.SetBestScore(bestScore);
+            if (_currentMode == GameMode.Endless || _currentMode == GameMode.Gravity)
+            {
+                hudUI.SetBestScore(bestScore);
+            }
         }
 
         private void HandleStarsChanged(int totalStars)

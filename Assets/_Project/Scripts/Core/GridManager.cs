@@ -18,6 +18,7 @@ namespace JellyBlockBlast.Core
         public BlockCellVisual Visual;
 
         public bool IsBoss => BossHp > 0;
+        public bool IsObstacle => IsBoss || IceHits > 0 || HasGem || CountdownMoves > 0;
     }
 
     public struct CellClearSummary
@@ -66,8 +67,9 @@ namespace JellyBlockBlast.Core
         private readonly List<Vector2Int> _bossHopCandidates = new List<Vector2Int>(4);
 
         private RectTransform _jellyConnectorsLayer;
-        private Texture2D _bossTexture;
-        private Sprite _bossSprite;
+        private ObstacleSpriteSet _obstacleSprites;
+        private readonly List<Texture2D> _proceduralTextures = new List<Texture2D>(8);
+        private readonly List<Sprite> _proceduralSprites = new List<Sprite>(8);
         private int _bossMoveCounter;
 
         private ObjectPool<BlockCellVisual> _cellVisualPool;
@@ -122,9 +124,9 @@ namespace JellyBlockBlast.Core
 
         private void BuildGridVisuals()
         {
-            if (_bossSprite == null)
+            if (_obstacleSprites.BossSprite == null)
             {
-                BuildProceduralCatBossSprite();
+                BuildProceduralObstacleSprites();
             }
 
             Sprite badgeSprite = _theme != null ? _theme.circleParticleSprite : null;
@@ -258,7 +260,7 @@ namespace JellyBlockBlast.Core
                     if (_cells[c, r].Occupied && _cells[c, r].Visual != null && skin != null)
                     {
                         CellState st = _cells[c, r];
-                        st.Visual.ApplyAppearance(skin, theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, st.CountdownMoves, st.BossHp, _bossSprite);
+                        st.Visual.ApplyAppearance(skin, theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, st.CountdownMoves, st.BossHp, _obstacleSprites);
                     }
                 }
             }
@@ -408,7 +410,7 @@ namespace JellyBlockBlast.Core
                     Image conn = _hConnectors[c, r];
                     if (conn == null) continue;
                     bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
-                        && !_cells[c, r].IsBoss && !_cells[c + 1, r].IsBoss
+                        && !_cells[c, r].IsObstacle && !_cells[c + 1, r].IsObstacle
                         && _cells[c, r].ColorIndex == _cells[c + 1, r].ColorIndex;
                     if (merge)
                     {
@@ -430,7 +432,7 @@ namespace JellyBlockBlast.Core
                     Image conn = _vConnectors[c, r];
                     if (conn == null) continue;
                     bool merge = _cells[c, r].Occupied && _cells[c, r + 1].Occupied
-                        && !_cells[c, r].IsBoss && !_cells[c, r + 1].IsBoss
+                        && !_cells[c, r].IsObstacle && !_cells[c, r + 1].IsObstacle
                         && _cells[c, r].ColorIndex == _cells[c, r + 1].ColorIndex;
                     if (merge)
                     {
@@ -454,8 +456,8 @@ namespace JellyBlockBlast.Core
                     int ci = _cells[c, r].ColorIndex;
                     bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
                         && _cells[c, r + 1].Occupied && _cells[c + 1, r + 1].Occupied
-                        && !_cells[c, r].IsBoss && !_cells[c + 1, r].IsBoss
-                        && !_cells[c, r + 1].IsBoss && !_cells[c + 1, r + 1].IsBoss
+                        && !_cells[c, r].IsObstacle && !_cells[c + 1, r].IsObstacle
+                        && !_cells[c, r + 1].IsObstacle && !_cells[c + 1, r + 1].IsObstacle
                         && _cells[c + 1, r].ColorIndex == ci
                         && _cells[c, r + 1].ColorIndex == ci
                         && _cells[c + 1, r + 1].ColorIndex == ci;
@@ -923,7 +925,7 @@ namespace JellyBlockBlast.Core
                 GetCellLocalPosition(col, row),
                 CellSize,
                 clampedBossHp,
-                _bossSprite);
+                _obstacleSprites);
 
             _cells[col, row] = new CellState
             {
@@ -1145,7 +1147,7 @@ namespace JellyBlockBlast.Core
 
                     if (st.Visual != null)
                     {
-                        st.Visual.ApplyAppearance(_skin, _theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, Mathf.Max(0, st.CountdownMoves));
+                        st.Visual.ApplyAppearance(_skin, _theme, st.ColorIndex, st.SpecialType, st.IceHits, st.HasGem, Mathf.Max(0, st.CountdownMoves), st.BossHp, _obstacleSprites);
                         if (st.CountdownMoves <= 3)
                         {
                             st.Visual.PlayPlaceBounce(_skin);
@@ -1261,7 +1263,7 @@ namespace JellyBlockBlast.Core
                         _cells[pos.x, pos.y] = state;
                         if (state.Visual != null)
                         {
-                            state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves, state.BossHp, _bossSprite);
+                            state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves, state.BossHp, _obstacleSprites);
                             state.Visual.PlayPlaceBounce(_skin);
                             TrackAnimation(state.Visual);
                         }
@@ -1282,7 +1284,7 @@ namespace JellyBlockBlast.Core
 
                     if (state.Visual != null)
                     {
-                        state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves);
+                        state.Visual.ApplyAppearance(_skin, _theme, state.ColorIndex, state.SpecialType, state.IceHits, state.HasGem, state.CountdownMoves, state.BossHp, _obstacleSprites);
                         state.Visual.PlayPlaceBounce(_skin);
                         TrackAnimation(state.Visual);
                     }
@@ -1444,17 +1446,353 @@ namespace JellyBlockBlast.Core
 
         private void OnDestroy()
         {
-            if (_bossSprite != null) Destroy(_bossSprite);
-            if (_bossTexture != null) Destroy(_bossTexture);
+            for (int i = 0; i < _proceduralSprites.Count; i++)
+            {
+                if (_proceduralSprites[i] != null) Destroy(_proceduralSprites[i]);
+            }
+            for (int i = 0; i < _proceduralTextures.Count; i++)
+            {
+                if (_proceduralTextures[i] != null) Destroy(_proceduralTextures[i]);
+            }
+            _proceduralSprites.Clear();
+            _proceduralTextures.Clear();
+        }
+
+        private Sprite RegisterProceduralSprite(Texture2D tex)
+        {
+            tex.Apply();
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            _proceduralTextures.Add(tex);
+            _proceduralSprites.Add(sp);
+            return sp;
+        }
+
+        private static float RoundedBoxSdf(float nx, float ny, float halfExtent, float radius)
+        {
+            float bx = Mathf.Abs(nx - 0.5f) - (halfExtent - radius);
+            float by = Mathf.Abs(ny - 0.5f) - (halfExtent - radius);
+            return Mathf.Sqrt(Mathf.Max(bx, 0f) * Mathf.Max(bx, 0f) + Mathf.Max(by, 0f) * Mathf.Max(by, 0f)) - radius;
+        }
+
+        private static float SegmentDist(float px, float py, float ax, float ay, float bx, float by)
+        {
+            float vx = bx - ax, vy = by - ay;
+            float wx = px - ax, wy = py - ay;
+            float lenSq = vx * vx + vy * vy;
+            float t = lenSq > 1e-6f ? Mathf.Clamp01((wx * vx + wy * vy) / lenSq) : 0f;
+            float cx = ax + vx * t, cy = ay + vy * t;
+            return Mathf.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+        }
+
+        /// <summary>
+        /// Synthesizes all universal 128x128 procedural obstacle sprites once at startup
+        /// (Ice 2-hit & 1-hit, Ice+Gem frost frames, Obsidian Gem Pedestal, Hazard-Steel Bomb, and Cat-Boss).
+        /// </summary>
+        private void BuildProceduralObstacleSprites()
+        {
+            _obstacleSprites = new ObstacleSpriteSet
+            {
+                BossSprite = BuildProceduralCatBossSprite(),
+                IceIntactSprite = BuildIceCrystalSprite(cracked: false),
+                IceCrackedSprite = BuildIceCrystalSprite(cracked: true),
+                IceComboFrameIntactSprite = BuildIceComboFrameSprite(cracked: false),
+                IceComboFrameCrackedSprite = BuildIceComboFrameSprite(cracked: true),
+                GemPedestalSprite = BuildGemPedestalSprite(),
+                CountdownBombSprite = BuildCountdownBombSprite(urgent: false),
+                CountdownBombUrgentSprite = BuildCountdownBombSprite(urgent: true)
+            };
+        }
+
+        private Sprite BuildIceCrystalSprite(bool cracked)
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            Color topCol = cracked ? new Color(0.28f, 0.58f, 0.78f, 1f) : new Color(0.56f, 0.93f, 1.00f, 1f);
+            Color botCol = cracked ? new Color(0.14f, 0.34f, 0.52f, 1f) : new Color(0.24f, 0.70f, 0.94f, 1f);
+            Color rimCol = cracked ? new Color(0.72f, 0.90f, 0.98f, 1f) : new Color(0.95f, 0.99f, 1.00f, 1f);
+            Color darkEdge = cracked ? new Color(0.08f, 0.18f, 0.30f, 1f) : new Color(0.14f, 0.44f, 0.68f, 1f);
+            Color crackDark = new Color(0.07f, 0.17f, 0.28f, 1f);
+            Color crackGleam = new Color(0.84f, 0.96f, 1.00f, 0.85f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size;
+                    float sdf = RoundedBoxSdf(nx, ny, 0.46f, 0.12f);
+                    if (sdf > 0.012f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float aa = Mathf.Clamp01((0.012f - sdf) / 0.018f);
+                    Color c = Color.Lerp(botCol, topCol, ny);
+
+                    // Crisp faceted diagonal crystal bands
+                    float diag = nx + ny;
+                    if (!cracked)
+                    {
+                        if (diag > 1.08f && diag < 1.24f) c = Color.Lerp(c, Color.white, 0.48f);
+                        else if (diag > 1.30f && diag < 1.36f) c = Color.Lerp(c, Color.white, 0.36f);
+                        else if (diag < 0.78f) c = Color.Lerp(c, darkEdge, 0.20f);
+                    }
+                    else
+                    {
+                        if (diag > 1.15f && diag < 1.26f) c = Color.Lerp(c, rimCol, 0.22f);
+                    }
+
+                    // Thick snow-white crystal bevel rim (brighter top/left, deeper bottom/right)
+                    if (sdf > -0.065f)
+                    {
+                        float rimT = Mathf.Clamp01((sdf + 0.065f) / 0.055f);
+                        bool topLeft = (ny > 0.5f || nx < 0.5f) && (ny - nx > -0.35f);
+                        c = Color.Lerp(c, topLeft ? rimCol : darkEdge, rimT * (cracked ? 0.65f : 0.85f));
+                    }
+
+                    // Sharp inner crystal outline
+                    if (sdf > -0.018f)
+                    {
+                        c = Color.Lerp(c, darkEdge, 0.55f);
+                    }
+
+                    // Sharp branching fracture lines for 1-hit Cracked Ice
+                    if (cracked)
+                    {
+                        float dCrack = Mathf.Min(
+                            SegmentDist(nx, ny, 0.14f, 0.84f, 0.44f, 0.54f),
+                            Mathf.Min(
+                                SegmentDist(nx, ny, 0.44f, 0.54f, 0.58f, 0.48f),
+                                Mathf.Min(
+                                    SegmentDist(nx, ny, 0.58f, 0.48f, 0.86f, 0.18f),
+                                    Mathf.Min(
+                                        SegmentDist(nx, ny, 0.44f, 0.54f, 0.26f, 0.24f),
+                                        Mathf.Min(
+                                            SegmentDist(nx, ny, 0.58f, 0.48f, 0.78f, 0.72f),
+                                            SegmentDist(nx, ny, 0.34f, 0.64f, 0.52f, 0.82f))))));
+                        if (dCrack < 0.020f)
+                        {
+                            c = Color.Lerp(crackDark, c, Mathf.Clamp01((dCrack - 0.008f) / 0.012f));
+                        }
+                        else if (dCrack < 0.032f && ny > 0.2f)
+                        {
+                            c = Color.Lerp(c, crackGleam, 0.45f);
+                        }
+                    }
+
+                    c.a = aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            return RegisterProceduralSprite(tex);
+        }
+
+        private Sprite BuildIceComboFrameSprite(bool cracked)
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            Color frostBorder = cracked ? new Color(0.56f, 0.84f, 0.96f, 0.88f) : new Color(0.84f, 0.97f, 1.00f, 0.92f);
+            Color frostTint = cracked ? new Color(0.45f, 0.78f, 0.94f, 0.20f) : new Color(0.68f, 0.95f, 1.00f, 0.28f);
+            Color crackDark = new Color(0.08f, 0.20f, 0.34f, 0.95f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size;
+                    float sdf = RoundedBoxSdf(nx, ny, 0.46f, 0.12f);
+                    if (sdf > 0.010f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float aa = Mathf.Clamp01((0.010f - sdf) / 0.016f);
+                    Color c = frostTint;
+
+                    // Crisp frost frame rim keeping center clear so the Gem shines brightly
+                    if (sdf > -0.090f)
+                    {
+                        float rim = Mathf.Clamp01((sdf + 0.090f) / 0.060f);
+                        c = Color.Lerp(frostTint, frostBorder, rim);
+                    }
+
+                    // Diagonal frost glint across corner
+                    float diag = nx + ny;
+                    if (!cracked && diag > 1.24f && diag < 1.34f)
+                    {
+                        c = Color.Lerp(c, new Color(1f, 1f, 1f, 0.72f), 0.65f);
+                    }
+
+                    if (cracked)
+                    {
+                        float dCrack = Mathf.Min(
+                            SegmentDist(nx, ny, 0.12f, 0.86f, 0.36f, 0.64f),
+                            Mathf.Min(
+                                SegmentDist(nx, ny, 0.88f, 0.16f, 0.66f, 0.38f),
+                                Mathf.Min(
+                                    SegmentDist(nx, ny, 0.16f, 0.22f, 0.34f, 0.38f),
+                                    SegmentDist(nx, ny, 0.82f, 0.78f, 0.64f, 0.64f))));
+                        if (dCrack < 0.019f)
+                        {
+                            c = crackDark;
+                        }
+                    }
+
+                    c.a *= aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            return RegisterProceduralSprite(tex);
+        }
+
+        private Sprite BuildGemPedestalSprite()
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            Color obsidianTop = new Color(0.18f, 0.23f, 0.38f, 1f);   // ~#2E3B61
+            Color obsidianMid = new Color(0.137f, 0.176f, 0.294f, 1f); // #232D4B
+            Color obsidianDeep = new Color(0.08f, 0.11f, 0.20f, 1f);
+            Color goldBright = new Color(1.00f, 0.84f, 0.30f, 1f);
+            Color goldAmber = new Color(0.84f, 0.56f, 0.14f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size;
+                    float sdf = RoundedBoxSdf(nx, ny, 0.46f, 0.12f);
+                    if (sdf > 0.012f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float aa = Mathf.Clamp01((0.012f - sdf) / 0.018f);
+                    Color c = Color.Lerp(obsidianDeep, obsidianTop, ny);
+
+                    // Dark central recess so the glowing Gem pops with maximum contrast
+                    float innerSdf = RoundedBoxSdf(nx, ny, 0.33f, 0.07f);
+                    if (innerSdf < 0f)
+                    {
+                        c = Color.Lerp(obsidianDeep, obsidianMid, 0.55f * ny);
+                    }
+                    // Crisp gold/amber inner bezel frame surrounding the recess
+                    else if (innerSdf < 0.052f)
+                    {
+                        float goldGrad = Mathf.Clamp01((ny + (1f - nx)) * 0.5f);
+                        c = Color.Lerp(goldAmber, goldBright, goldGrad);
+                    }
+                    // Outer dark slate bevel
+                    else if (sdf > -0.028f)
+                    {
+                        c = Color.Lerp(c, obsidianDeep, 0.65f);
+                    }
+
+                    c.a = aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            return RegisterProceduralSprite(tex);
+        }
+
+        private Sprite BuildCountdownBombSprite(bool urgent)
+        {
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            Color steelTop = urgent ? new Color(0.28f, 0.13f, 0.18f, 1f) : new Color(0.19f, 0.15f, 0.24f, 1f);
+            Color steelBot = new Color(0.11f, 0.08f, 0.15f, 1f); // ~#1C1426 / #241C2E charcoal
+            Color trimWarn = urgent ? new Color(1.00f, 0.18f, 0.24f, 1f) : new Color(1.00f, 0.40f, 0.16f, 1f);
+            Color trimDark = new Color(0.08f, 0.06f, 0.11f, 1f);
+            Color steelRim = urgent ? new Color(1.00f, 0.34f, 0.36f, 1f) : new Color(0.42f, 0.36f, 0.50f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size;
+                    float sdf = RoundedBoxSdf(nx, ny, 0.46f, 0.12f);
+                    if (sdf > 0.012f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float aa = Mathf.Clamp01((0.012f - sdf) / 0.018f);
+                    Color c = Color.Lerp(steelBot, steelTop, ny);
+
+                    // Diagonal hazard warning trim along the outer frame corners
+                    if (sdf > -0.095f)
+                    {
+                        bool inCorner = (Mathf.Abs(nx - 0.5f) > 0.22f && Mathf.Abs(ny - 0.5f) > 0.22f);
+                        if (inCorner)
+                        {
+                            float stripe = Mathf.Repeat((nx + ny) * 9.5f, 1f);
+                            c = stripe < 0.52f ? trimWarn : trimDark;
+                        }
+                        else if (sdf > -0.042f)
+                        {
+                            c = Color.Lerp(c, urgent ? trimWarn : steelRim, 0.65f);
+                        }
+                    }
+
+                    // Subtle metallic ring framing the center countdown badge
+                    float centerDist = Mathf.Sqrt((nx - 0.5f) * (nx - 0.5f) + (ny - 0.5f) * (ny - 0.5f));
+                    if (centerDist > 0.29f && centerDist < 0.34f)
+                    {
+                        c = Color.Lerp(c, trimWarn, urgent ? 0.85f : 0.55f);
+                    }
+
+                    c.a = aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            return RegisterProceduralSprite(tex);
         }
 
         /// <summary>
         /// Synthesizes an expressive 128x128 procedural Mischievous Jelly Cat Mini-Boss sprite once at startup.
         /// </summary>
-        private void BuildProceduralCatBossSprite()
+        private Sprite BuildProceduralCatBossSprite()
         {
             const int size = 128;
-            _bossTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            var bossTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
@@ -1581,9 +1919,8 @@ namespace JellyBlockBlast.Core
                 }
             }
 
-            _bossTexture.SetPixels(pixels);
-            _bossTexture.Apply();
-            _bossSprite = Sprite.Create(_bossTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            bossTexture.SetPixels(pixels);
+            return RegisterProceduralSprite(bossTexture);
         }
 
         private static float DistSq(float x1, float y1, float x2, float y2)
