@@ -38,6 +38,10 @@ namespace JellyBlockBlast.Core
         private int _snappedCol;
         private int _snappedRow;
         private bool _isOverHoldSlot;
+        private float _dragSparkleTimer;
+        private Vector2 _lastSparkleScreenPos;
+
+        public event Action<Vector3, Color> OnDragSparkleRequested;
 
         public event Action<BlockPieceInstance, int, int, DragSourceType, int> OnPieceDroppedOnBoard;
         public event Action<int> OnTrayPieceDroppedOnHold;
@@ -133,6 +137,8 @@ namespace JellyBlockBlast.Core
             _targetLocalPos = ScreenToDragLocal(eventData.position, _isTouchDrag);
             _currentLocalPos = _targetLocalPos;
             _currentScale = 0.68f;
+            _dragSparkleTimer = 0f;
+            _lastSparkleScreenPos = eventData.position;
             dragPieceView.RectTransform.anchoredPosition = _currentLocalPos;
             dragPieceView.RectTransform.localScale = Vector3.one * _currentScale;
 
@@ -148,6 +154,17 @@ namespace JellyBlockBlast.Core
 
             _targetLocalPos = ScreenToDragLocal(eventData.position, _isTouchDrag);
             EvaluateDropTarget(eventData.position);
+
+            if (_dragSparkleTimer >= 0.045f && (eventData.position - _lastSparkleScreenPos).sqrMagnitude > 144f)
+            {
+                _dragSparkleTimer = 0f;
+                _lastSparkleScreenPos = eventData.position;
+                if (dragPieceView != null && _draggedPiece != null)
+                {
+                    Color tint = _skin != null ? _skin.GetColor(_draggedPiece.ColorIndex) : Color.white;
+                    OnDragSparkleRequested?.Invoke(dragPieceView.RectTransform.position, tint);
+                }
+            }
         }
 
         public void EndPointerDrag(PointerEventData eventData)
@@ -238,6 +255,7 @@ namespace JellyBlockBlast.Core
             }
 
             float dt = Time.unscaledDeltaTime;
+            _dragSparkleTimer += dt;
             _currentLocalPos = Vector2.Lerp(_currentLocalPos, _targetLocalPos, 1f - Mathf.Exp(-dragFollowSpeed * dt));
             _currentScale = Mathf.Lerp(_currentScale, 1f, 1f - Mathf.Exp(-dragScaleSpeed * dt));
 

@@ -26,7 +26,8 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Image shakeToggleBg;
         [SerializeField] private Text shakeToggleText;
 
-        [Header("Reset Progress (2-Step Confirmation)")]
+        [Header("Tutorial & Reset Progress")]
+        [SerializeField] private Button replayTutorialButton;
         [SerializeField] private Button resetProgressButton;
         [SerializeField] private Image resetButtonBg;
         [SerializeField] private Text resetButtonText;
@@ -35,6 +36,7 @@ namespace JellyBlockBlast.UI
         private AudioManager _audio;
         private Action _onSettingsApplied;
         private Action _onResetProgressConfirmed;
+        private Action _onReplayTutorial;
         private Action _onClose;
 
         private bool _awaitingResetConfirm;
@@ -76,18 +78,31 @@ namespace JellyBlockBlast.UI
             resetButtonText = resetTxt;
         }
 
+        public void SetReplayTutorialButton(Button replayBtn)
+        {
+            replayTutorialButton = replayBtn;
+        }
+
         public void Initialize(
             SaveManager save,
             AudioManager audio,
             Action onSettingsApplied,
             Action onResetProgressConfirmed,
-            Action onClose)
+            Action onClose,
+            Action onReplayTutorial = null)
         {
             _save = save;
             _audio = audio;
             _onSettingsApplied = onSettingsApplied;
             _onResetProgressConfirmed = onResetProgressConfirmed;
+            _onReplayTutorial = onReplayTutorial;
             _onClose = onClose;
+
+            if (replayTutorialButton == null && cardRect != null)
+            {
+                Transform t = cardRect.Find("ReplayTutorialBtn");
+                if (t != null) replayTutorialButton = t.GetComponent<Button>();
+            }
 
             Bind(closeButton, () =>
             {
@@ -98,9 +113,24 @@ namespace JellyBlockBlast.UI
             Bind(sfxToggleButton, ToggleSfx);
             Bind(musicToggleButton, ToggleMusic);
             Bind(shakeToggleButton, ToggleShake);
+            Bind(replayTutorialButton, HandleReplayTutorialClicked);
             Bind(resetProgressButton, HandleResetClicked);
 
             Hide();
+        }
+
+        public void TriggerReplayTutorial()
+        {
+            HandleReplayTutorialClicked();
+        }
+
+        private void HandleReplayTutorialClicked()
+        {
+            _awaitingResetConfirm = false;
+            _confirmTimeout = 0f;
+            _audio?.PlayBoosterClick();
+            Hide();
+            _onReplayTutorial?.Invoke();
         }
 
         private static void Bind(Button btn, Action handler)

@@ -748,4 +748,324 @@ namespace JellyBlockBlast.Core
             return view;
         }
     }
+
+    /// <summary>
+    /// Pooled 3-segment zig-zag glowing cyan-white lightning beam connecting two cells (zero runtime GC).
+    /// </summary>
+    public class LightningArcView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image[] GlowSegments;
+        public Image[] CoreSegments;
+
+        private float _elapsed;
+        private float _duration;
+        private Color _glowColor;
+        private Color _coreColor;
+
+        public void Launch(Vector2 fromLocal, Vector2 toLocal, float duration = 0.26f)
+        {
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.08f, duration);
+            _glowColor = new Color(0.28f, 0.92f, 1.00f, 0.85f);
+            _coreColor = new Color(0.95f, 0.99f, 1.00f, 1.00f);
+
+            RectTransform.anchoredPosition = Vector2.zero;
+
+            Vector2 delta = toLocal - fromLocal;
+            float dist = delta.magnitude;
+            Vector2 perp = dist > 0.01f ? new Vector2(-delta.y, delta.x) / dist : Vector2.up;
+            float jitter = Mathf.Clamp(dist * 0.14f, 10f, 28f);
+
+            Vector2 p0 = fromLocal;
+            Vector2 p1 = Vector2.Lerp(fromLocal, toLocal, 0.33f) + perp * UnityEngine.Random.Range(-jitter, jitter);
+            Vector2 p2 = Vector2.Lerp(fromLocal, toLocal, 0.67f) + perp * UnityEngine.Random.Range(-jitter, jitter);
+            Vector2 p3 = toLocal;
+
+            PlaceSegment(0, p0, p1);
+            PlaceSegment(1, p1, p2);
+            PlaceSegment(2, p2, p3);
+            ApplyAlpha(1f);
+        }
+
+        private void PlaceSegment(int idx, Vector2 a, Vector2 b)
+        {
+            Vector2 mid = (a + b) * 0.5f;
+            Vector2 dir = b - a;
+            float len = dir.magnitude + 6f;
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+
+            if (GlowSegments != null && idx < GlowSegments.Length && GlowSegments[idx] != null)
+            {
+                RectTransform rt = GlowSegments[idx].rectTransform;
+                rt.anchoredPosition = mid;
+                rt.sizeDelta = new Vector2(len, 16f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+            if (CoreSegments != null && idx < CoreSegments.Length && CoreSegments[idx] != null)
+            {
+                RectTransform rt = CoreSegments[idx].rectTransform;
+                rt.anchoredPosition = mid;
+                rt.sizeDelta = new Vector2(len, 6f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = Mathf.Clamp01(_elapsed / _duration);
+            float flicker = 0.72f + 0.28f * Mathf.Abs(Mathf.Sin(_elapsed * 55f));
+            float fade = t < 0.35f ? 1f : (1f - (t - 0.35f) / 0.65f);
+            ApplyAlpha(fade * flicker);
+            return t >= 1f;
+        }
+
+        private void ApplyAlpha(float alpha)
+        {
+            Color gc = _glowColor; gc.a = _glowColor.a * alpha;
+            Color cc = _coreColor; cc.a = _coreColor.a * alpha;
+            for (int i = 0; i < 3; i++)
+            {
+                if (GlowSegments != null && i < GlowSegments.Length && GlowSegments[i] != null) GlowSegments[i].color = gc;
+                if (CoreSegments != null && i < CoreSegments.Length && CoreSegments[i] != null) CoreSegments[i].color = cc;
+            }
+        }
+
+        public static LightningArcView CreateInstance(Transform parent)
+        {
+            var go = new GameObject("LightningArc", typeof(RectTransform), typeof(LightningArcView));
+            go.transform.SetParent(parent, false);
+            var view = go.GetComponent<LightningArcView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            view.RectTransform.sizeDelta = Vector2.zero;
+
+            view.GlowSegments = new Image[3];
+            view.CoreSegments = new Image[3];
+
+            for (int i = 0; i < 3; i++)
+            {
+                view.GlowSegments[i] = CreateBeamSeg(go.transform, $"Glow_{i}");
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                view.CoreSegments[i] = CreateBeamSeg(go.transform, $"Core_{i}");
+            }
+            return view;
+        }
+
+        private static Image CreateBeamSeg(Transform parent, string name)
+        {
+            var seg = new GameObject(name, typeof(RectTransform), typeof(Image));
+            seg.transform.SetParent(parent, false);
+            var rt = seg.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            var img = seg.GetComponent<Image>();
+            img.raycastTarget = false;
+            return img;
+        }
+    }
+
+    /// <summary>
+    /// Pooled glowing line-clear sweep bar spanning a cleared row or column (zero runtime GC).
+    /// </summary>
+    public class LineFlashView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image BarImage;
+
+        private float _elapsed;
+        private float _duration;
+        private bool _isRow;
+        private Color _baseColor;
+
+        public void Launch(Sprite sprite, Color color, Vector2 localCenter, Vector2 baseSize, bool isRow, float duration = 0.24f)
+        {
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.08f, duration);
+            _isRow = isRow;
+            _baseColor = color;
+
+            BarImage.sprite = sprite;
+            BarImage.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            BarImage.color = color;
+
+            RectTransform.anchoredPosition = localCenter;
+            RectTransform.sizeDelta = baseSize;
+            RectTransform.localScale = Vector3.one;
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = Mathf.Clamp01(_elapsed / _duration);
+            float expand = Mathf.Lerp(1.0f, 1.38f, 1f - (1f - t) * (1f - t));
+            RectTransform.localScale = _isRow ? new Vector3(1.04f, expand, 1f) : new Vector3(expand, 1.04f, 1f);
+
+            Color c = _baseColor;
+            c.a = _baseColor.a * (1f - t * t);
+            BarImage.color = c;
+            return t >= 1f;
+        }
+
+        public static LineFlashView CreateInstance(Transform parent)
+        {
+            var go = new GameObject("LineFlash", typeof(RectTransform), typeof(Image), typeof(LineFlashView));
+            go.transform.SetParent(parent, false);
+            var view = go.GetComponent<LineFlashView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            view.BarImage = go.GetComponent<Image>();
+            view.BarImage.raycastTarget = false;
+            return view;
+        }
+    }
+
+    /// <summary>
+    /// Pooled expanding anti-aliased shockwave ring for Bombs, Hammer, Jelly Burst, Fever, and Boss defeats.
+    /// </summary>
+    public class ShockwaveRingView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image RingImage;
+
+        private float _elapsed;
+        private float _duration;
+        private float _startSize;
+        private float _endSize;
+        private Color _baseColor;
+
+        public void Launch(Sprite ringSprite, Color color, Vector2 localCenter, float startSize, float endSize, float duration = 0.30f)
+        {
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.10f, duration);
+            _startSize = startSize;
+            _endSize = endSize;
+            _baseColor = color;
+
+            RingImage.sprite = ringSprite;
+            RingImage.color = color;
+            RectTransform.anchoredPosition = localCenter;
+            RectTransform.sizeDelta = new Vector2(startSize, startSize);
+            RectTransform.localScale = Vector3.one;
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = Mathf.Clamp01(_elapsed / _duration);
+            float easeOut = 1f - Mathf.Pow(1f - t, 3f);
+            float sz = Mathf.Lerp(_startSize, _endSize, easeOut);
+            RectTransform.sizeDelta = new Vector2(sz, sz);
+
+            Color c = _baseColor;
+            c.a = _baseColor.a * (1f - t);
+            RingImage.color = c;
+            return t >= 1f;
+        }
+
+        public static ShockwaveRingView CreateInstance(Transform parent)
+        {
+            var go = new GameObject("ShockwaveRing", typeof(RectTransform), typeof(Image), typeof(ShockwaveRingView));
+            go.transform.SetParent(parent, false);
+            var view = go.GetComponent<ShockwaveRingView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            view.RingImage = go.GetComponent<Image>();
+            view.RingImage.raycastTarget = false;
+            return view;
+        }
+    }
+
+    /// <summary>
+    /// Pooled golden reward orb arcing along a quadratic Bezier curve to the HUD Gold counter.
+    /// </summary>
+    public class FlyingOrbView : MonoBehaviour
+    {
+        public RectTransform RectTransform;
+        public Image OrbImage;
+
+        private Vector2 _p0;
+        private Vector2 _p1;
+        private Vector2 _p2;
+        private float _elapsed;
+        private float _duration;
+        private Color _baseColor;
+        private Action _onArrived;
+
+        public void Launch(Sprite sprite, Color color, Vector2 startLocal, Vector2 targetLocal, float arcOffset, float duration, Action onArrived)
+        {
+            _p0 = startLocal;
+            _p2 = targetLocal;
+            Vector2 delta = targetLocal - startLocal;
+            Vector2 perp = delta.sqrMagnitude > 1f ? new Vector2(-delta.y, delta.x).normalized : Vector2.right;
+            _p1 = (startLocal + targetLocal) * 0.5f + perp * arcOffset;
+
+            _elapsed = 0f;
+            _duration = Mathf.Max(0.15f, duration);
+            _baseColor = color;
+            _onArrived = onArrived;
+
+            OrbImage.sprite = sprite;
+            OrbImage.color = color;
+            RectTransform.anchoredPosition = startLocal;
+            RectTransform.sizeDelta = new Vector2(24f, 24f);
+            RectTransform.localScale = Vector3.one * 0.65f;
+        }
+
+        public bool Tick(float dt)
+        {
+            _elapsed += dt;
+            float t = Mathf.Clamp01(_elapsed / _duration);
+            float ease = t * t * (3f - 2f * t);
+            float inv = 1f - ease;
+
+            Vector2 pos = inv * inv * _p0 + 2f * inv * ease * _p1 + ease * ease * _p2;
+            RectTransform.anchoredPosition = pos;
+
+            float scale = t < 0.25f ? Mathf.Lerp(0.65f, 1.15f, t / 0.25f) : Mathf.Lerp(1.15f, 0.60f, (t - 0.25f) / 0.75f);
+            RectTransform.localScale = new Vector3(scale, scale, 1f);
+
+            Color c = _baseColor;
+            c.a = t > 0.85f ? Mathf.Lerp(1f, 0.4f, (t - 0.85f) / 0.15f) : 1f;
+            OrbImage.color = c;
+
+            if (t >= 1f)
+            {
+                Action cb = _onArrived;
+                _onArrived = null;
+                cb?.Invoke();
+                return true;
+            }
+            return false;
+        }
+
+        public void CancelCallback()
+        {
+            _onArrived = null;
+        }
+
+        public static FlyingOrbView CreateInstance(Transform parent)
+        {
+            var go = new GameObject("FlyingGoldOrb", typeof(RectTransform), typeof(Image), typeof(FlyingOrbView));
+            go.transform.SetParent(parent, false);
+            var view = go.GetComponent<FlyingOrbView>();
+            view.RectTransform = go.GetComponent<RectTransform>();
+            view.RectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            view.RectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            view.RectTransform.pivot = new Vector2(0.5f, 0.5f);
+            view.OrbImage = go.GetComponent<Image>();
+            view.OrbImage.raycastTarget = false;
+            return view;
+        }
+    }
 }

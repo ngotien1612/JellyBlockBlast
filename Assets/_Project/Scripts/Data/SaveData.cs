@@ -36,5 +36,8 @@ namespace JellyBlockBlast.Data
         public string lastCompletedDailyDate = "";
         public int dailyHighScore;
         public int gravityHighScore;
+
+        // Phase 8: Interactive 3-Step Onboarding Tutorial
+        public bool tutorialCompleted;
     }
 }

@@ -25,8 +25,13 @@ namespace JellyBlockBlast.UI
         [SerializeField] private RoomDecorUI roomDecorUI;
         [SerializeField] private SettingsUI settingsUI;
         [SerializeField] private MainMenuUI mainMenuUI;
+        [SerializeField] private TutorialUI tutorialUI;
         [SerializeField] private RectTransform shopCardRect;
         [SerializeField] private RectTransform menuCardRect;
+
+        public RectTransform TrayContainerRect => trayContainer;
+        public RectTransform HoldContainerRect => holdContainer;
+        public RectTransform BoosterContainerRect => boosterContainer;
 
         private int _lastScreenWidth = -1;
         private int _lastScreenHeight = -1;
@@ -60,6 +65,11 @@ namespace JellyBlockBlast.UI
             settingsUI = settings;
             shopCardRect = shopCard;
             menuCardRect = menuCard;
+        }
+
+        public void SetTutorialReference(TutorialUI tut)
+        {
+            tutorialUI = tut;
         }
 
         public void Initialize()
@@ -165,6 +175,7 @@ namespace JellyBlockBlast.UI
                 mainMenuUI = menuCardRect.GetComponentInParent<MainMenuUI>();
             }
             mainMenuUI?.ApplyLevelSelectResponsiveLayout(IsLandscape, safeSize);
+            tutorialUI?.ApplyResponsiveLayout(IsLandscape);
 
             if (shopCardRect != null)
             {

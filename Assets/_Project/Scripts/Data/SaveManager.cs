@@ -447,6 +447,19 @@ namespace JellyBlockBlast.Data
             OnSettingsChanged?.Invoke();
         }
 
+        public void MarkTutorialCompleted()
+        {
+            if (Data.tutorialCompleted) return;
+            Data.tutorialCompleted = true;
+            Save();
+        }
+
+        public void ResetTutorial()
+        {
+            Data.tutorialCompleted = false;
+            Save();
+        }
+
         public void ResetAllProgress()
         {
             bool keepSfx = Data.sfxEnabled;

@@ -51,8 +51,29 @@ namespace JellyBlockBlast.UI
 
         private ObjectPool<FloatingPopupView> _popupPool;
         private ObjectPool<BurstParticleView> _particlePool;
+        private ObjectPool<LightningArcView> _lightningPool;
+        private ObjectPool<LineFlashView> _lineFlashPool;
+        private ObjectPool<ShockwaveRingView> _shockwavePool;
+        private ObjectPool<FlyingOrbView> _flyingOrbPool;
+
         private readonly List<FloatingPopupView> _activePopups = new List<FloatingPopupView>(16);
         private readonly List<BurstParticleView> _activeParticles = new List<BurstParticleView>(140);
+        private readonly List<LightningArcView> _activeLightningArcs = new List<LightningArcView>(16);
+        private readonly List<LineFlashView> _activeLineFlashes = new List<LineFlashView>(12);
+        private readonly List<ShockwaveRingView> _activeShockwaves = new List<ShockwaveRingView>(12);
+        private readonly List<FlyingOrbView> _activeFlyingOrbs = new List<FlyingOrbView>(18);
+
+        private Texture2D _shockwaveRingTexture;
+        private Sprite _shockwaveRingSprite;
+
+        public RectTransform FeverBarRect => feverBarFillRect != null && feverBarFillRect.parent != null
+            ? feverBarFillRect.parent.parent as RectTransform
+            : null;
+        public int ActiveLightningCount => _activeLightningArcs.Count;
+        public int ActiveLineFlashCount => _activeLineFlashes.Count;
+        public int ActiveShockwaveCount => _activeShockwaves.Count;
+        public int ActiveFlyingOrbCount => _activeFlyingOrbs.Count;
+        public int ActiveVfxCount => _activeLightningArcs.Count + _activeLineFlashes.Count + _activeShockwaves.Count + _activeFlyingOrbs.Count;
 
         private BoardThemeSO _theme;
         private RectTransform _shakeTarget;
@@ -193,6 +214,28 @@ namespace JellyBlockBlast.UI
                     () => BurstParticleView.CreateInstance(poolRoot),
                     poolRoot,
                     initialCapacity: 140);
+
+                _lightningPool = new ObjectPool<LightningArcView>(
+                    () => LightningArcView.CreateInstance(poolRoot),
+                    poolRoot,
+                    initialCapacity: 16);
+
+                _lineFlashPool = new ObjectPool<LineFlashView>(
+                    () => LineFlashView.CreateInstance(poolRoot),
+                    poolRoot,
+                    initialCapacity: 12);
+
+                _shockwavePool = new ObjectPool<ShockwaveRingView>(
+                    () => ShockwaveRingView.CreateInstance(poolRoot),
+                    poolRoot,
+                    initialCapacity: 12);
+
+                _flyingOrbPool = new ObjectPool<FlyingOrbView>(
+                    () => FlyingOrbView.CreateInstance(poolRoot),
+                    poolRoot,
+                    initialCapacity: 18);
+
+                BuildProceduralShockwaveRingSprite();
 
                 _isInitialized = true;
             }
@@ -654,6 +697,131 @@ namespace JellyBlockBlast.UI
             }
         }
 
+        public void SpawnDragMicroSparkle(Vector3 worldPos, Color color)
+        {
+            if (!_isInitialized || effectsLayer == null || _particlePool == null) return;
+            Vector2 localPos = effectsLayer.InverseTransformPoint(worldPos);
+            Sprite sprite = _theme != null ? _theme.circleParticleSprite : null;
+            BurstParticleView p = _particlePool.Get(effectsLayer);
+            Vector2 vel = new Vector2(UnityEngine.Random.Range(-28f, 28f), UnityEngine.Random.Range(-15f, 35f));
+            Color tint = Color.Lerp(color, Color.white, 0.45f);
+            tint.a = 0.72f;
+            p.Launch(sprite, tint, localPos + UnityEngine.Random.insideUnitCircle * 10f, vel, UnityEngine.Random.Range(8f, 13f), 0.24f);
+            _activeParticles.Add(p);
+        }
+
+        public void SpawnLightningArc(Vector3 fromWorld, Vector3 toWorld)
+        {
+            if (!_isInitialized || effectsLayer == null || _lightningPool == null) return;
+            Vector2 fromLocal = effectsLayer.InverseTransformPoint(fromWorld);
+            Vector2 toLocal = effectsLayer.InverseTransformPoint(toWorld);
+            LightningArcView arc = _lightningPool.Get(effectsLayer);
+            arc.Launch(fromLocal, toLocal, 0.26f);
+            _activeLightningArcs.Add(arc);
+        }
+
+        public void SpawnLineFlash(RectTransform gridArea, int lineIndex, bool isRow, float cellSize, float cellGap, Color color)
+        {
+            if (!_isInitialized || effectsLayer == null || gridArea == null || _lineFlashPool == null) return;
+
+            float step = cellSize + cellGap;
+            float coord = (lineIndex - 3.5f) * step;
+            Vector2 gridLocalCenter = isRow ? new Vector2(0f, coord) : new Vector2(coord, 0f);
+            Vector3 worldCenter = gridArea.TransformPoint(gridLocalCenter);
+            Vector2 fxCenter = effectsLayer.InverseTransformPoint(worldCenter);
+
+            // Convert grid-space strip span into effectsLayer local scale cleanly
+            float spanGrid = GridManager.GridSize * cellSize + (GridManager.GridSize - 1) * cellGap + cellGap * 0.6f;
+            float thickGrid = cellSize + cellGap * 0.45f;
+            Vector2 fxAxisX = (Vector2)effectsLayer.InverseTransformPoint(gridArea.TransformPoint(new Vector2(spanGrid * 0.5f, 0f)))
+                            - (Vector2)effectsLayer.InverseTransformPoint(gridArea.TransformPoint(new Vector2(-spanGrid * 0.5f, 0f)));
+            float scaleRatio = spanGrid > 1f ? (fxAxisX.magnitude / spanGrid) : 1f;
+            float spanFx = spanGrid * scaleRatio;
+            float thickFx = thickGrid * scaleRatio;
+
+            Vector2 size = isRow ? new Vector2(spanFx, thickFx) : new Vector2(thickFx, spanFx);
+            Sprite panelSprite = _theme != null ? _theme.roundedPanelSprite : null;
+
+            LineFlashView flash = _lineFlashPool.Get(effectsLayer);
+            flash.Launch(panelSprite, color, fxCenter, size, isRow, 0.24f);
+            _activeLineFlashes.Add(flash);
+        }
+
+        public void SpawnShockwaveAtWorld(Vector3 worldPos, Color color, float startSize = 52f, float endSize = 320f, float duration = 0.30f)
+        {
+            if (!_isInitialized || effectsLayer == null || _shockwavePool == null) return;
+            if (_shockwaveRingSprite == null) BuildProceduralShockwaveRingSprite();
+
+            Vector2 localPos = effectsLayer.InverseTransformPoint(worldPos);
+            ShockwaveRingView ring = _shockwavePool.Get(effectsLayer);
+            ring.Launch(_shockwaveRingSprite, color, localPos, startSize, endSize, duration);
+            _activeShockwaves.Add(ring);
+        }
+
+        public void SpawnFlyingGoldOrbs(Vector3 fromWorld, int count)
+        {
+            if (!_isInitialized || effectsLayer == null || _flyingOrbPool == null || goldValueText == null || count <= 0) return;
+
+            int clampedCount = Mathf.Clamp(count, 1, 6);
+            Vector2 startLocal = effectsLayer.InverseTransformPoint(fromWorld);
+            Vector2 targetLocal = effectsLayer.InverseTransformPoint(goldValueText.rectTransform.position);
+            Sprite orbSprite = _theme != null ? _theme.circleParticleSprite : null;
+            Color goldCol = new Color(1.00f, 0.84f, 0.22f, 1f);
+
+            for (int i = 0; i < clampedCount; i++)
+            {
+                FlyingOrbView orb = _flyingOrbPool.Get(effectsLayer);
+                Vector2 jitterStart = startLocal + UnityEngine.Random.insideUnitCircle * 26f;
+                float arcOffset = UnityEngine.Random.Range(-150f, 150f);
+                if (Mathf.Abs(arcOffset) < 40f) arcOffset = arcOffset < 0f ? -65f : 65f;
+                float dur = UnityEngine.Random.Range(0.42f, 0.56f);
+                orb.Launch(orbSprite, goldCol, jitterStart, targetLocal, arcOffset, dur, OnGoldOrbArrived);
+                _activeFlyingOrbs.Add(orb);
+            }
+        }
+
+        private void OnGoldOrbArrived()
+        {
+            _goldPunchTimer = 0.24f;
+        }
+
+        private void BuildProceduralShockwaveRingSprite()
+        {
+            if (_shockwaveRingSprite != null) return;
+            const int size = 128;
+            _shockwaveRingTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size - 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size - 0.5f;
+                    float dist = Mathf.Sqrt(nx * nx + ny * ny);
+                    // Anti-aliased bright glowing ring at radius 0.42 (thickness ~0.07)
+                    float band = Mathf.Abs(dist - 0.42f);
+                    float alpha = Mathf.Clamp01(1f - band / 0.055f);
+                    alpha = alpha * alpha;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            _shockwaveRingTexture.SetPixels(pixels);
+            _shockwaveRingTexture.Apply();
+            _shockwaveRingSprite = Sprite.Create(_shockwaveRingTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private void OnDestroy()
+        {
+            if (_shockwaveRingSprite != null) Destroy(_shockwaveRingSprite);
+            if (_shockwaveRingTexture != null) Destroy(_shockwaveRingTexture);
+        }
+
         public void ClearActiveEffects()
         {
             for (int i = _activePopups.Count - 1; i >= 0; i--)
@@ -667,6 +835,31 @@ namespace JellyBlockBlast.UI
                 _particlePool?.Release(_activeParticles[i]);
             }
             _activeParticles.Clear();
+
+            for (int i = _activeLightningArcs.Count - 1; i >= 0; i--)
+            {
+                _lightningPool?.Release(_activeLightningArcs[i]);
+            }
+            _activeLightningArcs.Clear();
+
+            for (int i = _activeLineFlashes.Count - 1; i >= 0; i--)
+            {
+                _lineFlashPool?.Release(_activeLineFlashes[i]);
+            }
+            _activeLineFlashes.Clear();
+
+            for (int i = _activeShockwaves.Count - 1; i >= 0; i--)
+            {
+                _shockwavePool?.Release(_activeShockwaves[i]);
+            }
+            _activeShockwaves.Clear();
+
+            for (int i = _activeFlyingOrbs.Count - 1; i >= 0; i--)
+            {
+                _activeFlyingOrbs[i]?.CancelCallback();
+                _flyingOrbPool?.Release(_activeFlyingOrbs[i]);
+            }
+            _activeFlyingOrbs.Clear();
 
             if (_isShaking && _shakeTarget != null)
             {
@@ -780,6 +973,42 @@ namespace JellyBlockBlast.UI
                 {
                     _particlePool.Release(_activeParticles[i]);
                     _activeParticles.RemoveAt(i);
+                }
+            }
+
+            for (int i = _activeLightningArcs.Count - 1; i >= 0; i--)
+            {
+                if (_activeLightningArcs[i].Tick(dt))
+                {
+                    _lightningPool.Release(_activeLightningArcs[i]);
+                    _activeLightningArcs.RemoveAt(i);
+                }
+            }
+
+            for (int i = _activeLineFlashes.Count - 1; i >= 0; i--)
+            {
+                if (_activeLineFlashes[i].Tick(dt))
+                {
+                    _lineFlashPool.Release(_activeLineFlashes[i]);
+                    _activeLineFlashes.RemoveAt(i);
+                }
+            }
+
+            for (int i = _activeShockwaves.Count - 1; i >= 0; i--)
+            {
+                if (_activeShockwaves[i].Tick(dt))
+                {
+                    _shockwavePool.Release(_activeShockwaves[i]);
+                    _activeShockwaves.RemoveAt(i);
+                }
+            }
+
+            for (int i = _activeFlyingOrbs.Count - 1; i >= 0; i--)
+            {
+                if (_activeFlyingOrbs[i].Tick(dt))
+                {
+                    _flyingOrbPool.Release(_activeFlyingOrbs[i]);
+                    _activeFlyingOrbs.RemoveAt(i);
                 }
             }
         }

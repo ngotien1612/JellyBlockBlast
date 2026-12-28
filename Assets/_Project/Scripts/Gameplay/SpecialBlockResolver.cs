@@ -11,6 +11,12 @@ namespace JellyBlockBlast.Gameplay
         public int ColorIndex;
     }
 
+    public struct LightningArcInfo
+    {
+        public Vector2Int FromCell;
+        public Vector2Int ToCell;
+    }
+
     public sealed class ClearResolutionResult
     {
         public int LinesCleared;
@@ -22,6 +28,7 @@ namespace JellyBlockBlast.Gameplay
         public CellClearSummary ClearSummary;
         public readonly List<SpecialEventInfo> TriggeredSpecials = new List<SpecialEventInfo>(8);
         public readonly List<SpecialEventInfo> SpawnedSpecials = new List<SpecialEventInfo>(4);
+        public readonly List<LightningArcInfo> LightningArcs = new List<LightningArcInfo>(16);
 
         public void Reset()
         {
@@ -34,6 +41,7 @@ namespace JellyBlockBlast.Gameplay
             ClearSummary = default;
             TriggeredSpecials.Clear();
             SpawnedSpecials.Clear();
+            LightningArcs.Clear();
         }
     }
 
@@ -344,6 +352,14 @@ namespace JellyBlockBlast.Gameplay
                             if (grid.IsOccupied(c, r) && grid.GetCell(c, r).ColorIndex == targetColor)
                             {
                                 TryAddTargetCell(grid, c, r);
+                                if (c != specialPos.x || r != specialPos.y)
+                                {
+                                    _result.LightningArcs.Add(new LightningArcInfo
+                                    {
+                                        FromCell = specialPos,
+                                        ToCell = new Vector2Int(c, r)
+                                    });
+                                }
                             }
                         }
                     }

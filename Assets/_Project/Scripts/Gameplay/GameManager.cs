@@ -33,6 +33,7 @@ namespace JellyBlockBlast.Gameplay
         [SerializeField] private ShopUI shopUI;
         [SerializeField] private RoomDecorUI roomDecorUI;
         [SerializeField] private SettingsUI settingsUI;
+        [SerializeField] private TutorialUI tutorialUI;
         [SerializeField] private AudioManager audioManager;
         [SerializeField] private ResponsiveLayoutController layoutController;
 
@@ -130,6 +131,11 @@ namespace JellyBlockBlast.Gameplay
             audioManager = audio;
         }
 
+        public void SetTutorialUI(TutorialUI tut)
+        {
+            tutorialUI = tut;
+        }
+
         private void Awake()
         {
             Application.targetFrameRate = 60;
@@ -149,6 +155,7 @@ namespace JellyBlockBlast.Gameplay
                 dragController.OnPieceDroppedOnBoard -= HandlePieceDroppedOnBoard;
                 dragController.OnTrayPieceDroppedOnHold -= HandleTrayPieceDroppedOnHold;
                 dragController.OnPiecePickedUp -= HandlePiecePickedUp;
+                dragController.OnDragSparkleRequested -= HandleDragSparkleRequested;
                 dragController.OnSlotTapIntercept = null;
             }
             if (gridManager != null)
@@ -203,6 +210,7 @@ namespace JellyBlockBlast.Gameplay
             dragController.OnPieceDroppedOnBoard += HandlePieceDroppedOnBoard;
             dragController.OnTrayPieceDroppedOnHold += HandleTrayPieceDroppedOnHold;
             dragController.OnPiecePickedUp += HandlePiecePickedUp;
+            dragController.OnDragSparkleRequested += HandleDragSparkleRequested;
 
             boosterManager.Initialize(saveManager, blockSpawner, holdSlotManager, gridManager, mainCamera);
             dragController.OnSlotTapIntercept = boosterManager.HandleSlotTapForRotate;
@@ -274,7 +282,23 @@ namespace JellyBlockBlast.Gameplay
                 audioManager,
                 ApplyAudioAndFeedbackSettings,
                 HandleResetProgress,
-                HandleModalOverlayClosed);
+                HandleModalOverlayClosed,
+                HandleReplayTutorial);
+
+            if (tutorialUI == null)
+            {
+                tutorialUI = FindAnyObjectByType<TutorialUI>(FindObjectsInactive.Include);
+            }
+            tutorialUI?.Initialize(
+                activeTheme,
+                gridManager,
+                blockSpawner,
+                layoutController.TrayContainerRect,
+                layoutController.HoldContainerRect,
+                layoutController.BoosterContainerRect,
+                hudUI.FeverBarRect,
+                HandleTutorialCompleted);
+            layoutController.SetTutorialReference(tutorialUI);
 
             saveManager.OnGoldChanged += HandleGoldChanged;
             saveManager.OnHighScoreChanged += HandleHighScoreChanged;
@@ -306,6 +330,31 @@ namespace JellyBlockBlast.Gameplay
             ShowMainMenu();
             shopUI?.Refresh();
             roomDecorUI?.Refresh();
+        }
+
+        private void HandleTutorialCompleted()
+        {
+            saveManager?.MarkTutorialCompleted();
+            audioManager?.PlayPurchaseOrDecorPop();
+        }
+
+        public void HandleReplayTutorial()
+        {
+            saveManager?.ResetTutorial();
+            if (_inMainMenu || _isGameOver || _currentMode == GameMode.DailyChallenge)
+            {
+                StartLevelMode(1);
+                return;
+            }
+
+            dragController?.SetEnabled(true);
+            tutorialUI?.RefreshTargetRects(hudUI.FeverBarRect);
+            tutorialUI?.StartTutorial();
+        }
+
+        private void HandleDragSparkleRequested(Vector3 worldPos, Color tint)
+        {
+            hudUI?.SpawnDragMicroSparkle(worldPos, tint);
         }
 
         private void HandleRoomCompleted(string roomId, int goldReward, string bonusThemeId)
@@ -397,6 +446,7 @@ namespace JellyBlockBlast.Gameplay
             shopUI?.Hide();
             roomDecorUI?.Hide();
             settingsUI?.Hide();
+            tutorialUI?.HideWithoutCompleting();
             audioManager?.SetBgmPitch(1.0f);
             saveManager?.FlushIfDirty();
 
@@ -578,6 +628,19 @@ namespace JellyBlockBlast.Gameplay
 
             blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
             holdSlotManager.RefreshVisual();
+
+            if (tutorialUI != null)
+            {
+                tutorialUI.RefreshTargetRects(hudUI.FeverBarRect);
+                if (!saveManager.Data.tutorialCompleted && _currentMode != GameMode.DailyChallenge)
+                {
+                    tutorialUI.StartTutorial();
+                }
+                else
+                {
+                    tutorialUI.HideWithoutCompleting();
+                }
+            }
         }
 
         private void RefreshModeStatCard()
@@ -692,6 +755,7 @@ namespace JellyBlockBlast.Gameplay
             }
 
             AddScore(piece.Shape.Cells.Length * 10 * feverMult);
+            tutorialUI?.NotifyPiecePlacedOnBoard();
 
             // 2. Evaluate completed rows & columns
             gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
@@ -703,6 +767,7 @@ namespace JellyBlockBlast.Gameplay
 
             if (linesCleared > 0)
             {
+                SpawnLineClearFlashes(_completedRowsBuffer, _completedColsBuffer, feverActiveOnMove);
                 Vector3 centerWorld = ComputeCellsCenterWorld(_placedCellsBuffer);
 
                 ClearResolutionResult clearResult = specialBlockResolver.ResolveClears(
@@ -751,6 +816,7 @@ namespace JellyBlockBlast.Gameplay
                 Vector3 boardCenter = gridManager.GridAreaRect.position;
                 hudUI.ShowPopupAtWorld("FEVER MODE x3!", new Color(1.0f, 0.38f, 0.78f, 1f), boardCenter, fontSize: 68, yOffset: 40f);
                 hudUI.SpawnBurstAtWorld(boardCenter, new Color(1.0f, 0.84f, 0.25f, 1f), 26);
+                hudUI.SpawnShockwaveAtWorld(boardCenter, new Color(1.0f, 0.38f, 0.78f, 0.95f), 64f, 460f, 0.34f);
                 hudUI.TriggerBoardShake(20f, 0.25f);
             }
             else if (feverJustEnded)
@@ -903,6 +969,7 @@ namespace JellyBlockBlast.Gameplay
             }
 
             int cascadeMultiplier = cascadeStep + 1; // x2, x3, x4...
+            SpawnLineClearFlashes(_completedRowsBuffer, _completedColsBuffer, comboSystem.IsFeverActive);
             _cascadeAnchorBuffer.Clear();
             ClearResolutionResult res = specialBlockResolver.ResolveClears(
                 gridManager,
@@ -923,6 +990,7 @@ namespace JellyBlockBlast.Gameplay
             {
                 _goldEarnedThisRun += cascadeGold;
                 saveManager.AddGold(cascadeGold, flushImmediately: false);
+                hudUI.SpawnFlyingGoldOrbs(boardCenter, Mathf.Clamp(3 + cascadeGold / 20, 3, 6));
             }
 
             Color cascColor = cascadeMultiplier >= 3
@@ -1002,6 +1070,7 @@ namespace JellyBlockBlast.Gameplay
                     audioManager?.PlayPurchaseOrDecorPop();
                     hudUI.ShowPopupAtWorld("BOSS DEFEATED!", new Color(1.0f, 0.86f, 0.22f, 1f), bossWorld, fontSize: 60, yOffset: 92f);
                     hudUI.SpawnBurstAtWorld(bossWorld, new Color(1.0f, 0.84f, 0.22f, 1f), 24);
+                    hudUI.SpawnShockwaveAtWorld(bossWorld, new Color(1.0f, 0.86f, 0.25f, 1f), 50f, 380f, 0.32f);
                     hudUI.TriggerBoardShake(22f, 0.26f);
                 }
                 else
@@ -1039,6 +1108,7 @@ namespace JellyBlockBlast.Gameplay
                 Color jbColor = new Color(1.0f, 0.42f, 0.92f, 1f);
                 hudUI.ShowPopupAtWorld("JELLY BURST!", jbColor, burstWorld, fontSize: 62, yOffset: 108f);
                 hudUI.SpawnBurstAtWorld(burstWorld, jbColor, 22);
+                hudUI.SpawnShockwaveAtWorld(burstWorld, jbColor, 48f, 340f, 0.30f);
             }
 
             if (summary.CountdownBombsDefused > 0)
@@ -1096,12 +1166,23 @@ namespace JellyBlockBlast.Gameplay
                 {
                     audioManager?.PlayBombBoom();
                     hudUI.ShowPopupAtWorld("BOMB BOOM!", activeSkin.bombGlowColor, pos, fontSize: 52, yOffset: 30f);
+                    hudUI.SpawnShockwaveAtWorld(pos, activeSkin.bombGlowColor, 54f, 350f, 0.30f);
                 }
                 else if (ev.Type == SpecialBlockType.Lightning)
                 {
                     audioManager?.PlayLightningZap();
                     hudUI.ShowPopupAtWorld("LIGHTNING ZAP!", activeSkin.lightningGlowColor, pos, fontSize: 52, yOffset: 30f);
+                    hudUI.SpawnShockwaveAtWorld(pos, activeSkin.lightningGlowColor, 44f, 290f, 0.28f);
                 }
+            }
+
+            // Spawn pooled zig-zag Lightning Arc chains to every zapped cell
+            for (int i = 0; i < clearResult.LightningArcs.Count; i++)
+            {
+                LightningArcInfo arc = clearResult.LightningArcs[i];
+                Vector3 fromW = gridManager.GetCellWorldPosition(arc.FromCell.x, arc.FromCell.y);
+                Vector3 toW = gridManager.GetCellWorldPosition(arc.ToCell.x, arc.ToCell.y);
+                hudUI.SpawnLightningArc(fromW, toW);
             }
 
             for (int i = 0; i < clearResult.SpawnedSpecials.Count; i++)
@@ -1116,6 +1197,7 @@ namespace JellyBlockBlast.Gameplay
             if (goldEarned > 0)
             {
                 hudUI.ShowPopupAtWorld($"+{goldEarned} GOLD", activeTheme.goldTextColor, centerWorld, fontSize: 34, yOffset: -86f);
+                hudUI.SpawnFlyingGoldOrbs(centerWorld, Mathf.Clamp(3 + goldEarned / 20, 3, 6));
             }
 
             float shakeStrength = linesCleared >= 4 ? 26f
@@ -1168,7 +1250,16 @@ namespace JellyBlockBlast.Gameplay
 
             hudUI.ShowPopupAtWorld("HAMMER SMASH!", new Color(1.0f, 0.62f, 0.24f, 1f), centerWorld, fontSize: 54, yOffset: 54f);
             hudUI.SpawnBurstAtWorld(centerWorld, new Color(1.0f, 0.78f, 0.30f, 1f), 20);
+            hudUI.SpawnShockwaveAtWorld(centerWorld, new Color(1.0f, 0.68f, 0.24f, 0.96f), 54f, 360f, 0.30f);
             hudUI.TriggerBoardShake(20f, 0.22f);
+
+            for (int i = 0; i < smashRes.LightningArcs.Count; i++)
+            {
+                LightningArcInfo arc = smashRes.LightningArcs[i];
+                hudUI.SpawnLightningArc(
+                    gridManager.GetCellWorldPosition(arc.FromCell.x, arc.FromCell.y),
+                    gridManager.GetCellWorldPosition(arc.ToCell.x, arc.ToCell.y));
+            }
 
             int smashScore = smashRes.ClearSummary.BlocksDestroyed * 25
                 + smashRes.ClearSummary.IceCracked * 20
@@ -1296,7 +1387,24 @@ namespace JellyBlockBlast.Gameplay
             }
 
             holdSlotManager.RefreshVisual();
+            tutorialUI?.NotifyPieceDroppedOnHold();
             CheckForGameOver();
+        }
+
+        private void SpawnLineClearFlashes(List<int> rows, List<int> cols, bool isFever)
+        {
+            Color flashCol = isFever
+                ? new Color(1.00f, 0.42f, 0.82f, 0.88f)
+                : new Color(0.75f, 0.96f, 1.00f, 0.85f);
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                hudUI.SpawnLineFlash(gridManager.GridAreaRect, rows[i], true, gridManager.CellSize, gridManager.CellGap, flashCol);
+            }
+            for (int i = 0; i < cols.Count; i++)
+            {
+                hudUI.SpawnLineFlash(gridManager.GridAreaRect, cols[i], false, gridManager.CellSize, gridManager.CellGap, flashCol);
+            }
         }
 
         private void AddScore(int delta)
@@ -1349,6 +1457,7 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelVictory()
         {
             _isGameOver = true;
+            tutorialUI?.HideWithoutCompleting();
             audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayLevelWin();
             boosterManager.CancelTargeting();
@@ -1382,6 +1491,7 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelFailure(string reason)
         {
             _isGameOver = true;
+            tutorialUI?.HideWithoutCompleting();
             audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
