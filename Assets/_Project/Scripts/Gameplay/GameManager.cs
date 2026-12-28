@@ -145,6 +145,7 @@ namespace JellyBlockBlast.Gameplay
             if (comboSystem != null)
             {
                 comboSystem.OnComboChanged -= HandleComboChanged;
+                comboSystem.OnFeverChanged -= HandleFeverChanged;
             }
             if (saveManager != null)
             {
@@ -200,6 +201,7 @@ namespace JellyBlockBlast.Gameplay
             boosterManager.OnTrayRefreshed += HandleTrayRefreshed;
 
             comboSystem.OnComboChanged += HandleComboChanged;
+            comboSystem.OnFeverChanged += HandleFeverChanged;
 
             hudUI.Initialize(
                 activeTheme,
@@ -363,6 +365,8 @@ namespace JellyBlockBlast.Gameplay
             shopUI?.Hide();
             roomDecorUI?.Hide();
             settingsUI?.Hide();
+            audioManager?.SetBgmPitch(1.0f);
+            saveManager?.FlushIfDirty();
 
             if (gameplayRoot != null) gameplayRoot.SetActive(false);
             mainMenuUI?.Refresh(saveManager);
@@ -397,6 +401,7 @@ namespace JellyBlockBlast.Gameplay
 
         public void OpenShop()
         {
+            saveManager?.FlushIfDirty();
             audioManager?.PlayBoosterClick();
             boosterManager?.CancelTargeting();
             dragController?.SetEnabled(false);
@@ -407,6 +412,7 @@ namespace JellyBlockBlast.Gameplay
 
         public void OpenRoomDecor()
         {
+            saveManager?.FlushIfDirty();
             audioManager?.PlayBoosterClick();
             boosterManager?.CancelTargeting();
             dragController?.SetEnabled(false);
@@ -417,6 +423,7 @@ namespace JellyBlockBlast.Gameplay
 
         public void OpenSettings()
         {
+            saveManager?.FlushIfDirty();
             audioManager?.PlayBoosterClick();
             boosterManager?.CancelTargeting();
             dragController?.SetEnabled(false);
@@ -427,6 +434,7 @@ namespace JellyBlockBlast.Gameplay
 
         private void HandleModalOverlayClosed()
         {
+            saveManager?.FlushIfDirty();
             if (!_inMainMenu && !_isGameOver)
             {
                 dragController?.SetEnabled(true);
@@ -482,6 +490,7 @@ namespace JellyBlockBlast.Gameplay
             hudUI.ClearActiveEffects();
             holdSlotManager.ResetHold();
             comboSystem.ResetCombo();
+            audioManager?.SetBgmPitch(1.0f);
             boosterManager.ResetRunBoosters();
 
             if (_currentMode == GameMode.Level)
@@ -504,7 +513,7 @@ namespace JellyBlockBlast.Gameplay
             holdSlotManager.RefreshVisual();
         }
 
-        private void HandlePieceDroppedOnBoard(
+        public void HandlePieceDroppedOnBoard(
             BlockPieceInstance piece,
             int originCol,
             int originRow,
@@ -516,9 +525,17 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
+            bool feverActiveOnMove = comboSystem.IsFeverActive;
+            int feverMult = feverActiveOnMove ? ComboSystem.FeverRewardMultiplier : 1;
+
             // 1. Place piece on the 8x8 board
             gridManager.PlacePiece(piece, originCol, originRow, _placedCellsBuffer);
             audioManager?.PlayPlace();
+
+            if (_currentMode == GameMode.Level)
+            {
+                levelController.RecordMove();
+            }
 
             if (sourceType == DragSourceType.TraySlot)
             {
@@ -529,13 +546,14 @@ namespace JellyBlockBlast.Gameplay
                 holdSlotManager.ConsumeHeldPiece();
             }
 
-            AddScore(piece.Shape.Cells.Length * 10);
+            AddScore(piece.Shape.Cells.Length * 10 * feverMult);
 
             // 2. Evaluate completed rows & columns
             gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
             int linesCleared = _completedRowsBuffer.Count + _completedColsBuffer.Count;
 
             comboSystem.OnMoveResolved(linesCleared, out int newCombo, out bool showComboPopup);
+            bool jellyBurstTriggered = false;
 
             if (linesCleared > 0)
             {
@@ -549,7 +567,47 @@ namespace JellyBlockBlast.Gameplay
                     piece.ColorIndex,
                     newCombo);
 
-                ProcessClearRewardsAndFeedback(clearResult, centerWorld, newCombo, showComboPopup);
+                jellyBurstTriggered = clearResult.JellyBurstClusters > 0;
+                ProcessClearRewardsAndFeedback(clearResult, centerWorld, newCombo, showComboPopup, feverMult);
+
+                // Fever Mode mini-splash: clears 2 random adjacent occupied cells (or cracks Ice)
+                if (feverActiveOnMove)
+                {
+                    int splashed = gridManager.TriggerFeverMiniSplash(_placedCellsBuffer, 2, out CellClearSummary splashSum);
+                    if (splashed > 0)
+                    {
+                        if (_currentMode == GameMode.Level && splashSum.GemsCollected > 0)
+                        {
+                            levelController.RecordClearedGems(splashSum.GemsCollected);
+                        }
+                        int splashPts = (splashSum.BlocksDestroyed * 25 + splashSum.IceCracked * 20) * feverMult;
+                        if (splashPts > 0) AddScore(splashPts);
+                        hudUI.ShowPopupAtWorld("FEVER SPLASH!", new Color(1.0f, 0.45f, 0.88f, 1f), centerWorld, fontSize: 42, yOffset: -120f);
+                    }
+                }
+            }
+
+            // 2b. Advance Fever Mode meter / 3-move countdown
+            comboSystem.AdvanceFeverAfterMove(
+                feverActiveOnMove,
+                linesCleared,
+                newCombo,
+                jellyBurstTriggered,
+                out bool feverJustActivated,
+                out bool feverJustEnded);
+
+            if (feverJustActivated)
+            {
+                audioManager?.PlayFeverActivate();
+                audioManager?.SetBgmPitch(1.08f);
+                Vector3 boardCenter = gridManager.GridAreaRect.position;
+                hudUI.ShowPopupAtWorld("FEVER MODE x3!", new Color(1.0f, 0.38f, 0.78f, 1f), boardCenter, fontSize: 68, yOffset: 40f);
+                hudUI.SpawnBurstAtWorld(boardCenter, new Color(1.0f, 0.84f, 0.25f, 1f), 26);
+                hudUI.TriggerBoardShake(20f, 0.25f);
+            }
+            else if (feverJustEnded)
+            {
+                audioManager?.SetBgmPitch(1.0f);
             }
 
             // 3. Level Mode: update objectives & check Victory BEFORE ticking Countdown Bombs
@@ -577,10 +635,11 @@ namespace JellyBlockBlast.Gameplay
                 }
             }
 
-            // 4. Spawn a fresh wave of 3 pieces if tray is empty
+            // 4. Spawn a fresh wave of 3 pieces if tray is empty & flush dirty save cleanly
             if (blockSpawner.IsTrayEmpty)
             {
                 blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
+                saveManager.FlushIfDirty();
             }
             else
             {
@@ -597,12 +656,14 @@ namespace JellyBlockBlast.Gameplay
             ClearResolutionResult clearResult,
             Vector3 centerWorld,
             int newCombo,
-            bool showComboPopup)
+            bool showComboPopup,
+            int feverMult)
         {
             int linesCleared = clearResult.LinesCleared;
             CellClearSummary summary = clearResult.ClearSummary;
 
             if (linesCleared > 0) audioManager?.PlayLineClear(Mathf.Max(1, newCombo));
+            if (clearResult.JellyBurstClusters > 0) audioManager?.PlayJellyBurst();
             if (summary.IceBroken > 0) audioManager?.PlayIceCrack(broken: true);
             else if (summary.IceCracked > 0) audioManager?.PlayIceCrack(broken: false);
             if (summary.GemsCollected > 0) audioManager?.PlayGemCollect();
@@ -614,32 +675,46 @@ namespace JellyBlockBlast.Gameplay
 
             int lineMultiplier = linesCleared >= 2 ? linesCleared : 1;
             int comboMultiplier = Mathf.Max(1, newCombo);
+            // Jelly Burst awards 2x points (50 vs 25) for burst cluster cells!
             int clearPoints = (linesCleared * 100 * lineMultiplier
+                + clearResult.JellyBurstExtraCells * 50
                 + clearResult.SpecialExtraCells * 25
                 + summary.CountdownBombsDefused * 150
                 + summary.GemsCollected * 50
-                + summary.IceBroken * 40) * comboMultiplier;
+                + summary.IceBroken * 40) * comboMultiplier * feverMult;
 
             if (clearPoints > 0)
             {
                 AddScore(clearPoints);
             }
 
-            int goldEarned = linesCleared * 5
+            int goldEarned = (linesCleared * 5
                 + (linesCleared >= 2 ? 10 : 0)
+                + (clearResult.JellyBurstClusters > 0 ? 10 : 0)
                 + (newCombo >= 2 ? newCombo * 5 : 0)
                 + clearResult.TriggeredSpecials.Count * 12
-                + summary.CountdownBombsDefused * 15;
+                + summary.CountdownBombsDefused * 15) * feverMult;
 
             if (goldEarned > 0)
             {
                 _goldEarnedThisRun += goldEarned;
-                saveManager.AddGold(goldEarned);
+                saveManager.AddGold(goldEarned, flushImmediately: false);
             }
 
             if (clearPoints > 0)
             {
-                hudUI.ShowPopupAtWorld($"+{clearPoints}", Color.white, centerWorld, fontSize: 46, yOffset: 8f);
+                string ptsLabel = feverMult > 1 ? $"+{clearPoints} (x{feverMult}!)" : $"+{clearPoints}";
+                hudUI.ShowPopupAtWorld(ptsLabel, Color.white, centerWorld, fontSize: 46, yOffset: 8f);
+            }
+
+            if (clearResult.JellyBurstClusters > 0)
+            {
+                Vector3 burstWorld = clearResult.JellyBurstFocusCell.x >= 0
+                    ? gridManager.GetCellWorldPosition(clearResult.JellyBurstFocusCell.x, clearResult.JellyBurstFocusCell.y)
+                    : centerWorld;
+                Color jbColor = new Color(1.0f, 0.42f, 0.92f, 1f);
+                hudUI.ShowPopupAtWorld("JELLY BURST!", jbColor, burstWorld, fontSize: 62, yOffset: 108f);
+                hudUI.SpawnBurstAtWorld(burstWorld, jbColor, 22);
             }
 
             if (summary.CountdownBombsDefused > 0)
@@ -885,13 +960,22 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelVictory()
         {
             _isGameOver = true;
+            audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayLevelWin();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
 
+            // Efficiency Completion Bonus so fast pure-Ice / pure-Gem clears reliably earn 3 Stars
+            int efficiencyBonus = levelController.CalculateEfficiencyBonus();
+            if (efficiencyBonus > 0)
+            {
+                AddScore(efficiencyBonus);
+            }
+
             int starsEarned = levelController.CalculateStars(_score);
             int goldReward = levelController.CurrentLevel != null ? levelController.CurrentLevel.goldReward : 40;
             int newStars = saveManager.RecordLevelVictory(_currentLevelNumber, starsEarned, goldReward, levelController.TotalLevels);
+            saveManager.FlushIfDirty();
 
             bool hasNext = _currentLevelNumber < levelController.TotalLevels;
             int nextLevel = hasNext ? _currentLevelNumber + 1 : _currentLevelNumber;
@@ -909,9 +993,11 @@ namespace JellyBlockBlast.Gameplay
         private void TriggerLevelFailure(string reason)
         {
             _isGameOver = true;
+            audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
+            saveManager.FlushIfDirty();
 
             levelResultUI.ShowFailure(
                 _currentLevelNumber,
@@ -944,9 +1030,11 @@ namespace JellyBlockBlast.Gameplay
             }
 
             _isGameOver = true;
+            audioManager?.SetBgmPitch(1.0f);
             audioManager?.PlayGameOver();
             boosterManager.CancelTargeting();
             dragController.SetEnabled(false);
+            saveManager.FlushIfDirty();
             gameOverUI.Show(_score, saveManager.Data.highScore, _goldEarnedThisRun, _beatBestThisRun);
         }
 
@@ -973,6 +1061,11 @@ namespace JellyBlockBlast.Gameplay
         private void HandleComboChanged(int combo, int graceMovesRemaining)
         {
             hudUI.SetComboState(combo, graceMovesRemaining);
+        }
+
+        private void HandleFeverChanged(float normalized01, bool isActive, int movesRemaining)
+        {
+            hudUI.SetFeverState(normalized01, isActive, movesRemaining);
         }
 
         private void HandleGoldChanged(int totalGold)

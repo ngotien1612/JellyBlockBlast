@@ -38,6 +38,12 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Text targetingBannerText;
         [SerializeField] private Button cancelTargetingButton;
 
+        [Header("Phase 4A: Fever Mode UI")]
+        [SerializeField] private RectTransform feverBarFillRect;
+        [SerializeField] private Image feverBarFillImage;
+        [SerializeField] private Text feverStatusText;
+        [SerializeField] private Image feverBoardGlowImage;
+
         [Header("Effects & Pooling")]
         [SerializeField] private RectTransform effectsLayer;
         [SerializeField] private RectTransform poolRoot;
@@ -59,6 +65,8 @@ namespace JellyBlockBlast.UI
         private float _displayedScore;
         private int _targetScore;
         private float _goldPunchTimer;
+        private bool _isFeverActive;
+        private float _feverPulseTime;
         private bool _isInitialized;
 
         public void SetReferences(
@@ -124,6 +132,14 @@ namespace JellyBlockBlast.UI
             settingsButton = settingsBtn;
         }
 
+        public void SetFeverReferences(RectTransform fillRect, Image fillImg, Text statusTxt, Image boardGlow)
+        {
+            feverBarFillRect = fillRect;
+            feverBarFillImage = fillImg;
+            feverStatusText = statusTxt;
+            feverBoardGlowImage = boardGlow;
+        }
+
         public void SetScreenShakeEnabled(bool enabled)
         {
             _screenShakeEnabled = enabled;
@@ -174,9 +190,167 @@ namespace JellyBlockBlast.UI
                 _isInitialized = true;
             }
 
+            EnsureFeverUiBuilt();
+
             SetComboState(0, 0);
+            SetFeverState(0f, false, 0);
             SetTargetingMode(BoosterTargetingMode.None);
             SetLevelObjectiveText(string.Empty);
+        }
+
+        private void EnsureFeverUiBuilt()
+        {
+            if (feverBarFillRect != null && feverStatusText != null)
+            {
+                return;
+            }
+
+            RectTransform hudContainer = objectiveBannerObj != null
+                ? objectiveBannerObj.transform.parent as RectTransform
+                : (comboBadgeRect != null ? comboBadgeRect.parent as RectTransform : null);
+            if (hudContainer == null) return;
+
+            Sprite panelSprite = _theme != null ? _theme.roundedPanelSprite : null;
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            Transform topRow = hudContainer.Find("HudTopRow");
+            if (topRow is RectTransform topRt)
+            {
+                topRt.anchorMin = new Vector2(0f, 0.46f);
+                topRt.anchorMax = new Vector2(1f, 1.00f);
+            }
+            if (objectiveBannerObj != null && objectiveBannerObj.transform is RectTransform objRt)
+            {
+                objRt.anchorMin = new Vector2(0.01f, 0.00f);
+                objRt.anchorMax = new Vector2(0.99f, 0.21f);
+            }
+            if (comboBadgeRect != null)
+            {
+                comboBadgeRect.anchorMin = new Vector2(0.16f, 0.00f);
+                comboBadgeRect.anchorMax = new Vector2(0.84f, 0.21f);
+            }
+
+            var trackGo = new GameObject("FeverMeterBar", typeof(RectTransform), typeof(Image));
+            trackGo.transform.SetParent(hudContainer, false);
+            var trackRt = trackGo.GetComponent<RectTransform>();
+            trackRt.anchorMin = new Vector2(0.01f, 0.24f);
+            trackRt.anchorMax = new Vector2(0.99f, 0.43f);
+            trackRt.offsetMin = Vector2.zero;
+            trackRt.offsetMax = Vector2.zero;
+            var trackImg = trackGo.GetComponent<Image>();
+            trackImg.sprite = panelSprite;
+            trackImg.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            trackImg.color = new Color(0.10f, 0.13f, 0.28f, 0.94f);
+            trackImg.raycastTarget = false;
+
+            var fillAreaGo = new GameObject("FillArea", typeof(RectTransform));
+            fillAreaGo.transform.SetParent(trackRt, false);
+            var fillAreaRt = fillAreaGo.GetComponent<RectTransform>();
+            fillAreaRt.anchorMin = Vector2.zero;
+            fillAreaRt.anchorMax = Vector2.one;
+            fillAreaRt.offsetMin = new Vector2(3f, 3f);
+            fillAreaRt.offsetMax = new Vector2(-3f, -3f);
+
+            var fillGo = new GameObject("FeverFill", typeof(RectTransform), typeof(Image));
+            fillGo.transform.SetParent(fillAreaRt, false);
+            feverBarFillRect = fillGo.GetComponent<RectTransform>();
+            feverBarFillRect.anchorMin = Vector2.zero;
+            feverBarFillRect.anchorMax = new Vector2(0f, 1f);
+            feverBarFillRect.offsetMin = Vector2.zero;
+            feverBarFillRect.offsetMax = Vector2.zero;
+            feverBarFillImage = fillGo.GetComponent<Image>();
+            feverBarFillImage.sprite = panelSprite;
+            feverBarFillImage.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            feverBarFillImage.color = new Color(0.22f, 0.80f, 0.98f, 1f);
+            feverBarFillImage.raycastTarget = false;
+
+            var lblGo = new GameObject("FeverLabel", typeof(RectTransform), typeof(Text), typeof(Outline));
+            lblGo.transform.SetParent(trackRt, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = Vector2.zero;
+            lblRt.anchorMax = Vector2.one;
+            lblRt.offsetMin = Vector2.zero;
+            lblRt.offsetMax = Vector2.zero;
+            feverStatusText = lblGo.GetComponent<Text>();
+            feverStatusText.font = font;
+            feverStatusText.fontStyle = FontStyle.Bold;
+            feverStatusText.fontSize = 18;
+            feverStatusText.resizeTextForBestFit = true;
+            feverStatusText.resizeTextMinSize = 12;
+            feverStatusText.resizeTextMaxSize = 19;
+            feverStatusText.alignment = TextAnchor.MiddleCenter;
+            feverStatusText.text = "FEVER";
+            feverStatusText.raycastTarget = false;
+            var ol = lblGo.GetComponent<Outline>();
+            ol.effectColor = new Color(0.05f, 0.06f, 0.14f, 0.85f);
+            ol.effectDistance = new Vector2(1.5f, -1.5f);
+
+            if (feverBoardGlowImage == null && _shakeTarget != null && _shakeTarget.parent is RectTransform boardContainer)
+            {
+                var glowGo = new GameObject("FeverBoardGlow", typeof(RectTransform), typeof(Image));
+                glowGo.transform.SetParent(boardContainer, false);
+                glowGo.transform.SetAsFirstSibling();
+                var glowRt = glowGo.GetComponent<RectTransform>();
+                glowRt.anchorMin = Vector2.zero;
+                glowRt.anchorMax = Vector2.one;
+                glowRt.offsetMin = new Vector2(-10f, -10f);
+                glowRt.offsetMax = new Vector2(10f, 10f);
+                feverBoardGlowImage = glowGo.GetComponent<Image>();
+                feverBoardGlowImage.sprite = panelSprite;
+                feverBoardGlowImage.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+                feverBoardGlowImage.color = new Color(1.0f, 0.34f, 0.76f, 0.85f);
+                feverBoardGlowImage.raycastTarget = false;
+                glowGo.SetActive(false);
+            }
+        }
+
+        public void SetFeverState(float normalized01, bool isActive, int movesRemaining)
+        {
+            _isFeverActive = isActive;
+            float clamped = Mathf.Clamp01(normalized01);
+
+            if (feverBarFillRect != null)
+            {
+                feverBarFillRect.anchorMin = Vector2.zero;
+                feverBarFillRect.anchorMax = new Vector2(isActive ? 1f : clamped, 1f);
+                feverBarFillRect.offsetMin = Vector2.zero;
+                feverBarFillRect.offsetMax = Vector2.zero;
+            }
+
+            if (feverBarFillImage != null)
+            {
+                if (isActive)
+                {
+                    feverBarFillImage.color = new Color(1.0f, 0.36f, 0.72f, 1f);
+                }
+                else
+                {
+                    feverBarFillImage.color = Color.Lerp(
+                        new Color(0.22f, 0.80f, 0.98f, 1f),
+                        new Color(1.00f, 0.78f, 0.18f, 1f),
+                        clamped);
+                }
+            }
+
+            if (feverStatusText != null)
+            {
+                if (isActive)
+                {
+                    feverStatusText.text = $"FEVER x3! ({movesRemaining} LEFT)";
+                    feverStatusText.color = new Color(1.0f, 0.96f, 0.72f, 1f);
+                }
+                else
+                {
+                    int pct = Mathf.RoundToInt(clamped * 100f);
+                    feverStatusText.text = pct > 0 ? $"FEVER {pct}%" : "FEVER";
+                    feverStatusText.color = new Color(0.90f, 0.96f, 1.0f, 0.95f);
+                }
+            }
+
+            if (feverBoardGlowImage != null)
+            {
+                feverBoardGlowImage.gameObject.SetActive(isActive);
+            }
         }
 
         public void ApplyTheme(BoardThemeSO theme)
@@ -493,6 +667,27 @@ namespace JellyBlockBlast.UI
                     float factor = _shakeTimer / Mathf.Max(0.01f, _shakeDuration);
                     Vector2 offset = UnityEngine.Random.insideUnitCircle * (_shakeIntensity * factor);
                     _shakeTarget.anchoredPosition = _shakeBasePos + offset;
+                }
+            }
+
+            if (_isFeverActive)
+            {
+                _feverPulseTime += dt * 6.5f;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(_feverPulseTime);
+                if (feverBoardGlowImage != null)
+                {
+                    Color c = Color.Lerp(
+                        new Color(1.00f, 0.30f, 0.72f, 0.65f),
+                        new Color(1.00f, 0.86f, 0.22f, 0.92f),
+                        pulse);
+                    feverBoardGlowImage.color = c;
+                }
+                if (feverBarFillImage != null)
+                {
+                    feverBarFillImage.color = Color.Lerp(
+                        new Color(1.00f, 0.30f, 0.72f, 1f),
+                        new Color(1.00f, 0.78f, 0.20f, 1f),
+                        pulse);
                 }
             }
 

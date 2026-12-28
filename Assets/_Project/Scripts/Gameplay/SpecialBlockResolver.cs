@@ -16,6 +16,9 @@ namespace JellyBlockBlast.Gameplay
         public int LinesCleared;
         public int TotalCellsCleared;
         public int SpecialExtraCells;
+        public int JellyBurstClusters;
+        public int JellyBurstExtraCells;
+        public Vector2Int JellyBurstFocusCell;
         public CellClearSummary ClearSummary;
         public readonly List<SpecialEventInfo> TriggeredSpecials = new List<SpecialEventInfo>(8);
         public readonly List<SpecialEventInfo> SpawnedSpecials = new List<SpecialEventInfo>(4);
@@ -25,6 +28,9 @@ namespace JellyBlockBlast.Gameplay
             LinesCleared = 0;
             TotalCellsCleared = 0;
             SpecialExtraCells = 0;
+            JellyBurstClusters = 0;
+            JellyBurstExtraCells = 0;
+            JellyBurstFocusCell = new Vector2Int(-1, -1);
             ClearSummary = default;
             TriggeredSpecials.Clear();
             SpawnedSpecials.Clear();
@@ -32,16 +38,26 @@ namespace JellyBlockBlast.Gameplay
     }
 
     /// <summary>
-    /// Resolves completed rows/columns, Hammer 3x3 smashes, Bomb (3x3) and Lightning (same-color) chain reactions,
+    /// Resolves completed rows/columns, Jelly Merge & Burst (>= 5 connected same-color clusters),
+    /// Hammer 3x3 smashes, Bomb (3x3) and Lightning (same-color) chain reactions,
     /// Ice/Gem/Countdown Bomb clearing, and spawns new special blocks onto anchor cells.
     /// </summary>
     public class SpecialBlockResolver : MonoBehaviour
     {
+        public const int JellyBurstMinClusterSize = 5;
+
         private readonly HashSet<Vector2Int> _seedCells = new HashSet<Vector2Int>();
         private readonly HashSet<Vector2Int> _cellsToClear = new HashSet<Vector2Int>();
         private readonly HashSet<Vector2Int> _triggeredCoords = new HashSet<Vector2Int>();
         private readonly Queue<Vector2Int> _specialQueue = new Queue<Vector2Int>(16);
         private readonly List<Vector2Int> _anchorCandidates = new List<Vector2Int>(16);
+
+        // Zero-GC BFS buffers for Jelly Burst cluster detection
+        private readonly HashSet<Vector2Int> _visitedCluster = new HashSet<Vector2Int>();
+        private readonly Queue<Vector2Int> _clusterQueue = new Queue<Vector2Int>(64);
+        private readonly List<Vector2Int> _clusterCells = new List<Vector2Int>(64);
+        private readonly List<Vector2Int> _seedSnapshot = new List<Vector2Int>(64);
+
         private readonly ClearResolutionResult _result = new ClearResolutionResult();
 
         public ClearResolutionResult ResolveClears(
@@ -95,13 +111,17 @@ namespace JellyBlockBlast.Gameplay
                 }
             }
 
-            // 2. Seed and resolve Bomb & Lightning chain reactions
+            // 2. Jelly Burst Twist: any connected same-color cluster (>= 5 cells) touching a cleared line bursts completely!
+            ExpandJellyBurstClusters(grid);
+
+            // 3. Seed and resolve Bomb & Lightning chain reactions (including specials inside burst jelly clusters)
             ResolveSpecialChainReactions(grid);
 
             _result.TotalCellsCleared = _cellsToClear.Count;
-            _result.SpecialExtraCells = Mathf.Max(0, _cellsToClear.Count - _seedCells.Count);
+            int nonLineCells = Mathf.Max(0, _cellsToClear.Count - _seedCells.Count);
+            _result.SpecialExtraCells = Mathf.Max(0, nonLineCells - _result.JellyBurstExtraCells);
 
-            // 3. Pick anchor cell(s) before clearing
+            // 4. Pick anchor cell(s) before clearing
             for (int i = 0; i < placedCells.Count; i++)
             {
                 if (_cellsToClear.Contains(placedCells[i]))
@@ -114,19 +134,16 @@ namespace JellyBlockBlast.Gameplay
                 foreach (Vector2Int pos in _seedCells)
                 {
                     _anchorCandidates.Add(pos);
-                    if (_anchorCandidates.Count >= 4)
-                    {
-                        break;
-                    }
+                    if (_anchorCandidates.Count >= 4) break;
                 }
             }
 
-            // 4. Clear targeted cells (cracks 2-hit ice, breaks 1-hit ice, collects gems, defuses countdown bombs)
-            int extraBurst = totalLines >= 2 ? Mathf.Min(6, totalLines * 2) : 0;
+            // 5. Clear targeted cells (extra burst particles on multi-line clears or Jelly Burst)
+            int extraBurst = (totalLines >= 2 ? Mathf.Min(6, totalLines * 2) : 0) + (_result.JellyBurstClusters > 0 ? 4 : 0);
             grid.ClearCells(_cellsToClear, extraBurst, out CellClearSummary summary);
             _result.ClearSummary = summary;
 
-            // 5. Spawn earned special blocks directly onto cleared open anchor cells
+            // 6. Spawn earned special blocks directly onto cleared open anchor cells
             bool spawnBomb = totalLines >= 2;
             bool spawnLightning = currentCombo >= 4;
 
@@ -162,6 +179,78 @@ namespace JellyBlockBlast.Gameplay
             }
 
             return _result;
+        }
+
+        private void ExpandJellyBurstClusters(GridManager grid)
+        {
+            _visitedCluster.Clear();
+            _seedSnapshot.Clear();
+            foreach (Vector2Int s in _seedCells)
+            {
+                _seedSnapshot.Add(s);
+            }
+
+            for (int i = 0; i < _seedSnapshot.Count; i++)
+            {
+                Vector2Int start = _seedSnapshot[i];
+                if (_visitedCluster.Contains(start) || !grid.IsOccupied(start.x, start.y))
+                {
+                    continue;
+                }
+
+                int targetColor = grid.GetCell(start.x, start.y).ColorIndex;
+                _clusterQueue.Clear();
+                _clusterCells.Clear();
+
+                _visitedCluster.Add(start);
+                _clusterQueue.Enqueue(start);
+
+                while (_clusterQueue.Count > 0)
+                {
+                    Vector2Int cur = _clusterQueue.Dequeue();
+                    _clusterCells.Add(cur);
+
+                    TryEnqueueClusterNeighbor(grid, cur.x + 1, cur.y, targetColor);
+                    TryEnqueueClusterNeighbor(grid, cur.x - 1, cur.y, targetColor);
+                    TryEnqueueClusterNeighbor(grid, cur.x, cur.y + 1, targetColor);
+                    TryEnqueueClusterNeighbor(grid, cur.x, cur.y - 1, targetColor);
+                }
+
+                if (_clusterCells.Count >= JellyBurstMinClusterSize)
+                {
+                    _result.JellyBurstClusters++;
+                    _result.JellyBurstFocusCell = start;
+
+                    for (int k = 0; k < _clusterCells.Count; k++)
+                    {
+                        Vector2Int cellPos = _clusterCells[k];
+                        if (_cellsToClear.Add(cellPos))
+                        {
+                            _result.JellyBurstExtraCells++;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void TryEnqueueClusterNeighbor(GridManager grid, int col, int row, int targetColor)
+        {
+            if (!grid.IsInBounds(col, row) || !grid.IsOccupied(col, row))
+            {
+                return;
+            }
+
+            Vector2Int pos = new Vector2Int(col, row);
+            if (_visitedCluster.Contains(pos))
+            {
+                return;
+            }
+
+            if (grid.GetCell(col, row).ColorIndex == targetColor)
+            {
+                _visitedCluster.Add(pos);
+                _clusterQueue.Enqueue(pos);
+            }
         }
 
         /// <summary>
@@ -213,7 +302,7 @@ namespace JellyBlockBlast.Gameplay
 
         private void ResolveSpecialChainReactions(GridManager grid)
         {
-            foreach (Vector2Int pos in _seedCells)
+            foreach (Vector2Int pos in _cellsToClear)
             {
                 CellState state = grid.GetCell(pos.x, pos.y);
                 if (state.SpecialType != SpecialBlockType.None && _triggeredCoords.Add(pos))

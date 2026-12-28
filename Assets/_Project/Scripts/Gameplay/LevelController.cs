@@ -15,6 +15,7 @@ namespace JellyBlockBlast.Gameplay
         public LevelDefinition CurrentLevel { get; private set; }
         public int GemsCollected { get; private set; }
         public int InitialIceCount { get; private set; }
+        public int MovesUsed { get; private set; }
 
         public void Initialize()
         {
@@ -60,6 +61,7 @@ namespace JellyBlockBlast.Gameplay
             CurrentLevel = GetLevel(levelNumber);
             GemsCollected = 0;
             InitialIceCount = 0;
+            MovesUsed = 0;
 
             if (CurrentLevel == null || grid == null)
             {
@@ -87,6 +89,20 @@ namespace JellyBlockBlast.Gameplay
             }
 
             return true;
+        }
+
+        public void RecordMove()
+        {
+            MovesUsed++;
+        }
+
+        /// <summary>
+        /// Efficiency bonus awarded upon completing a level quickly so pure Ice/Gem levels
+        /// cleanly earn 3 Stars without forcing players to stall for points.
+        /// </summary>
+        public int CalculateEfficiencyBonus()
+        {
+            return Mathf.Max(0, 20 - MovesUsed) * 45;
         }
 
         public void RecordClearedGems(int count)

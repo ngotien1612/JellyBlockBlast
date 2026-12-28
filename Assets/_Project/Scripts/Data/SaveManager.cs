@@ -13,6 +13,9 @@ namespace JellyBlockBlast.Data
         public SaveData Data { get; private set; } = new SaveData();
 
         public int AvailableStars => Mathf.Max(0, Data.totalStars - Data.spentStars);
+        public bool IsDirty => _isDirty;
+
+        private bool _isDirty;
 
         public event Action<int> OnGoldChanged;
         public event Action<int> OnHighScoreChanged;
@@ -95,6 +98,19 @@ namespace JellyBlockBlast.Data
             Data.totalStars = sum;
         }
 
+        public void MarkDirty()
+        {
+            _isDirty = true;
+        }
+
+        public void FlushIfDirty()
+        {
+            if (_isDirty)
+            {
+                Save();
+            }
+        }
+
         public void Save()
         {
             try
@@ -106,19 +122,65 @@ namespace JellyBlockBlast.Data
                 }
 
                 string json = JsonUtility.ToJson(Data, true);
-                File.WriteAllText(SaveFilePath, json);
+                string tmpPath = SaveFilePath + ".tmp";
+                File.WriteAllText(tmpPath, json);
+
+                // Atomic swap: replace target cleanly so OS app-kills mid-write never corrupt save.json
+                if (File.Exists(SaveFilePath))
+                {
+                    try
+                    {
+                        File.Replace(tmpPath, SaveFilePath, null);
+                    }
+                    catch
+                    {
+                        File.Copy(tmpPath, SaveFilePath, overwrite: true);
+                        File.Delete(tmpPath);
+                    }
+                }
+                else
+                {
+                    File.Move(tmpPath, SaveFilePath);
+                }
+
+                _isDirty = false;
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[SaveManager] Failed to write save file: {ex.Message}");
+                Debug.LogWarning($"[SaveManager] Failed to write save file atomically: {ex.Message}");
             }
         }
 
-        public void AddGold(int amount)
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                FlushIfDirty();
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                FlushIfDirty();
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            FlushIfDirty();
+        }
+
+        public void AddGold(int amount, bool flushImmediately = false)
         {
             if (amount <= 0) return;
             Data.gold += amount;
-            Save();
+            _isDirty = true;
+            if (flushImmediately)
+            {
+                Save();
+            }
             OnGoldChanged?.Invoke(Data.gold);
         }
 
@@ -136,7 +198,7 @@ namespace JellyBlockBlast.Data
         {
             if (score <= Data.highScore) return false;
             Data.highScore = score;
-            Save();
+            _isDirty = true;
             OnHighScoreChanged?.Invoke(Data.highScore);
             return true;
         }

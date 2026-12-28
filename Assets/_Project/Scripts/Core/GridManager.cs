@@ -45,6 +45,9 @@ namespace JellyBlockBlast.Core
 
         private readonly CellState[,] _cells = new CellState[GridSize, GridSize];
         private readonly Image[,] _emptyCellImages = new Image[GridSize, GridSize];
+        private readonly Image[,] _hConnectors = new Image[GridSize - 1, GridSize];
+        private readonly Image[,] _vConnectors = new Image[GridSize, GridSize - 1];
+        private readonly Image[,] _quadConnectors = new Image[GridSize - 1, GridSize - 1];
         private readonly Image[] _ghostImages = new Image[MaxPieceCells];
         private readonly Image[] _rowHighlights = new Image[GridSize];
         private readonly Image[] _colHighlights = new Image[GridSize];
@@ -52,6 +55,10 @@ namespace JellyBlockBlast.Core
         private readonly List<BlockCellVisual> _animatingVisuals = new List<BlockCellVisual>(64);
         private readonly List<int> _previewRows = new List<int>(GridSize);
         private readonly List<int> _previewCols = new List<int>(GridSize);
+        private readonly List<Vector2Int> _splashCandidates = new List<Vector2Int>(64);
+        private readonly List<Vector2Int> _splashChosen = new List<Vector2Int>(4);
+
+        private RectTransform _jellyConnectorsLayer;
 
         private ObjectPool<BlockCellVisual> _cellVisualPool;
         private BlockSkinSO _skin;
@@ -141,6 +148,41 @@ namespace JellyBlockBlast.Core
             {
                 _ghostImages[i] = CreateOverlayImage(ghostPreviewLayer, $"GhostCell_{i}");
             }
+
+            // Pooled Jelly Merge connectors layer directly behind BlocksLayer (zero runtime allocation)
+            var connGo = new GameObject("JellyConnectorsLayer", typeof(RectTransform));
+            connGo.transform.SetParent(gridAreaRect, false);
+            _jellyConnectorsLayer = connGo.GetComponent<RectTransform>();
+            _jellyConnectorsLayer.anchorMin = Vector2.zero;
+            _jellyConnectorsLayer.anchorMax = Vector2.one;
+            _jellyConnectorsLayer.offsetMin = Vector2.zero;
+            _jellyConnectorsLayer.offsetMax = Vector2.zero;
+            if (blocksLayer != null)
+            {
+                _jellyConnectorsLayer.SetSiblingIndex(blocksLayer.GetSiblingIndex());
+            }
+
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    _hConnectors[c, r] = CreateOverlayImage(_jellyConnectorsLayer, $"HConn_{c}_{r}");
+                }
+            }
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    _vConnectors[c, r] = CreateOverlayImage(_jellyConnectorsLayer, $"VConn_{c}_{r}");
+                }
+            }
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    _quadConnectors[c, r] = CreateOverlayImage(_jellyConnectorsLayer, $"QConn_{c}_{r}");
+                }
+            }
         }
 
         private static Image CreateOverlayImage(Transform parent, string objectName)
@@ -228,6 +270,8 @@ namespace JellyBlockBlast.Core
                     _ghostImages[i].sprite = ghostSprite;
                 }
             }
+
+            RefreshJellyConnectors();
         }
 
         public void RefreshLayout()
@@ -292,6 +336,200 @@ namespace JellyBlockBlast.Core
                 {
                     _ghostImages[i].rectTransform.sizeDelta = new Vector2(CellSize, CellSize);
                 }
+            }
+
+            // Layout Jelly Merge bridge connectors seamlessly between adjacent cells
+            float bridgeLen = CellGap + CellSize * 0.42f;
+            float bridgeThick = CellSize * 0.78f;
+            float quadSize = CellGap + CellSize * 0.42f;
+
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    if (_hConnectors[c, r] != null)
+                    {
+                        _hConnectors[c, r].rectTransform.anchoredPosition = new Vector2((c + 0.5f - 3.5f) * step, (r - 3.5f) * step);
+                        _hConnectors[c, r].rectTransform.sizeDelta = new Vector2(bridgeLen, bridgeThick);
+                    }
+                }
+            }
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_vConnectors[c, r] != null)
+                    {
+                        _vConnectors[c, r].rectTransform.anchoredPosition = new Vector2((c - 3.5f) * step, (r + 0.5f - 3.5f) * step);
+                        _vConnectors[c, r].rectTransform.sizeDelta = new Vector2(bridgeThick, bridgeLen);
+                    }
+                }
+            }
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    if (_quadConnectors[c, r] != null)
+                    {
+                        _quadConnectors[c, r].rectTransform.anchoredPosition = new Vector2((c + 0.5f - 3.5f) * step, (r + 0.5f - 3.5f) * step);
+                        _quadConnectors[c, r].rectTransform.sizeDelta = new Vector2(quadSize, quadSize);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Updates visual bridges connecting adjacent occupied cells of the same colorIndex
+        /// so same-color clusters merge into soft, unified jelly blobs (zero runtime allocation).
+        /// </summary>
+        public void RefreshJellyConnectors()
+        {
+            if (!_isBuilt) return;
+
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    Image conn = _hConnectors[c, r];
+                    if (conn == null) continue;
+                    bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
+                        && _cells[c, r].ColorIndex == _cells[c + 1, r].ColorIndex;
+                    if (merge)
+                    {
+                        Color col = _skin != null ? _skin.GetColor(_cells[c, r].ColorIndex) : Color.white;
+                        conn.color = new Color(col.r * 0.90f, col.g * 0.90f, col.b * 0.90f, 0.96f);
+                        if (!conn.gameObject.activeSelf) conn.gameObject.SetActive(true);
+                    }
+                    else if (conn.gameObject.activeSelf)
+                    {
+                        conn.gameObject.SetActive(false);
+                    }
+                }
+            }
+
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    Image conn = _vConnectors[c, r];
+                    if (conn == null) continue;
+                    bool merge = _cells[c, r].Occupied && _cells[c, r + 1].Occupied
+                        && _cells[c, r].ColorIndex == _cells[c, r + 1].ColorIndex;
+                    if (merge)
+                    {
+                        Color col = _skin != null ? _skin.GetColor(_cells[c, r].ColorIndex) : Color.white;
+                        conn.color = new Color(col.r * 0.90f, col.g * 0.90f, col.b * 0.90f, 0.96f);
+                        if (!conn.gameObject.activeSelf) conn.gameObject.SetActive(true);
+                    }
+                    else if (conn.gameObject.activeSelf)
+                    {
+                        conn.gameObject.SetActive(false);
+                    }
+                }
+            }
+
+            for (int r = 0; r < GridSize - 1; r++)
+            {
+                for (int c = 0; c < GridSize - 1; c++)
+                {
+                    Image conn = _quadConnectors[c, r];
+                    if (conn == null) continue;
+                    int ci = _cells[c, r].ColorIndex;
+                    bool merge = _cells[c, r].Occupied && _cells[c + 1, r].Occupied
+                        && _cells[c, r + 1].Occupied && _cells[c + 1, r + 1].Occupied
+                        && _cells[c + 1, r].ColorIndex == ci
+                        && _cells[c, r + 1].ColorIndex == ci
+                        && _cells[c + 1, r + 1].ColorIndex == ci;
+                    if (merge)
+                    {
+                        Color col = _skin != null ? _skin.GetColor(ci) : Color.white;
+                        conn.color = new Color(col.r * 0.90f, col.g * 0.90f, col.b * 0.90f, 0.96f);
+                        if (!conn.gameObject.activeSelf) conn.gameObject.SetActive(true);
+                    }
+                    else if (conn.gameObject.activeSelf)
+                    {
+                        conn.gameObject.SetActive(false);
+                    }
+                }
+            }
+        }
+
+        public int ActiveJellyConnectorCount()
+        {
+            if (!_isBuilt) return 0;
+            int total = 0;
+            for (int r = 0; r < GridSize; r++)
+                for (int c = 0; c < GridSize - 1; c++)
+                    if (_hConnectors[c, r] != null && _hConnectors[c, r].gameObject.activeSelf) total++;
+            for (int r = 0; r < GridSize - 1; r++)
+                for (int c = 0; c < GridSize; c++)
+                    if (_vConnectors[c, r] != null && _vConnectors[c, r].gameObject.activeSelf) total++;
+            return total;
+        }
+
+        /// <summary>
+        /// Fever Mode mini-splash: clears up to 'maxTargets' random occupied cells adjacent to cleared cells
+        /// (falling back to any remaining occupied board cells if none adjacent).
+        /// </summary>
+        public int TriggerFeverMiniSplash(List<Vector2Int> anchorCells, int maxTargets, out CellClearSummary summary)
+        {
+            summary = default;
+            _splashCandidates.Clear();
+            _splashChosen.Clear();
+
+            // Prefer occupied cells adjacent to recent anchor cells
+            if (anchorCells != null)
+            {
+                for (int i = 0; i < anchorCells.Count; i++)
+                {
+                    Vector2Int a = anchorCells[i];
+                    TryAddSplashCandidate(a.x + 1, a.y);
+                    TryAddSplashCandidate(a.x - 1, a.y);
+                    TryAddSplashCandidate(a.x, a.y + 1);
+                    TryAddSplashCandidate(a.x, a.y - 1);
+                }
+            }
+
+            // Fallback: any remaining occupied cell on the board
+            if (_splashCandidates.Count < maxTargets)
+            {
+                for (int r = 0; r < GridSize; r++)
+                {
+                    for (int c = 0; c < GridSize; c++)
+                    {
+                        if (_cells[c, r].Occupied)
+                        {
+                            TryAddSplashCandidate(c, r);
+                        }
+                    }
+                }
+            }
+
+            int pickCount = Mathf.Min(maxTargets, _splashCandidates.Count);
+            for (int i = 0; i < pickCount; i++)
+            {
+                int randIdx = UnityEngine.Random.Range(i, _splashCandidates.Count);
+                Vector2Int chosen = _splashCandidates[randIdx];
+                _splashCandidates[randIdx] = _splashCandidates[i];
+                _splashCandidates[i] = chosen;
+                _splashChosen.Add(chosen);
+            }
+
+            if (_splashChosen.Count > 0)
+            {
+                ClearCells(_splashChosen, extraBurstPerCell: 4, out summary);
+            }
+
+            return _splashChosen.Count;
+        }
+
+        private void TryAddSplashCandidate(int col, int row)
+        {
+            if (!IsInBounds(col, row) || !_cells[col, row].Occupied) return;
+            Vector2Int pos = new Vector2Int(col, row);
+            if (!_splashCandidates.Contains(pos))
+            {
+                _splashCandidates.Add(pos);
             }
         }
 
@@ -625,6 +863,8 @@ namespace JellyBlockBlast.Core
 
                 outPlacedCells.Add(new Vector2Int(c, r));
             }
+
+            RefreshJellyConnectors();
         }
 
         public void PlacePresetCell(int col, int row, int colorIndex, bool hasGem, int iceHits, int countdownMoves)
@@ -665,6 +905,8 @@ namespace JellyBlockBlast.Core
                 CountdownMoves = clampedCd,
                 Visual = visual
             };
+
+            RefreshJellyConnectors();
         }
 
         public int CountRemainingIce()
@@ -866,6 +1108,8 @@ namespace JellyBlockBlast.Core
                     TrackAnimation(state.Visual);
                 }
             }
+
+            RefreshJellyConnectors();
         }
 
         public void SpawnSpecialBlock(int col, int row, int colorIndex, SpecialBlockType specialType)
@@ -906,6 +1150,7 @@ namespace JellyBlockBlast.Core
                 ? (_skin != null ? _skin.bombGlowColor : new Color(1f, 0.45f, 0.2f, 1f))
                 : (_skin != null ? _skin.lightningGlowColor : new Color(0.45f, 0.92f, 1f, 1f));
             OnCellBurstRequested?.Invoke(GetCellWorldPosition(col, row), burstColor, 10);
+            RefreshJellyConnectors();
         }
 
         public void ResetBoard()
@@ -939,6 +1184,8 @@ namespace JellyBlockBlast.Core
                     _cells[c, r] = default;
                 }
             }
+
+            RefreshJellyConnectors();
         }
 
         public void FlushActiveAnimations()

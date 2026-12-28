@@ -149,6 +149,7 @@ namespace JellyBlockBlast.Gameplay
 
         /// <summary>
         /// Called by DragController when Rotate targeting mode intercepts a tap on a Tray Slot or Hold Slot.
+        /// Rejects rotationally symmetric shapes without charging, and consumes cost BEFORE mutating the piece.
         /// </summary>
         public bool HandleSlotTapForRotate(DragSourceType sourceType, int slotIndex)
         {
@@ -157,28 +158,43 @@ namespace JellyBlockBlast.Gameplay
                 return false;
             }
 
-            bool rotated = sourceType == DragSourceType.TraySlot
-                ? (_spawner != null && _spawner.RotatePieceInSlot(slotIndex))
-                : (_holdSlot != null && _holdSlot.RotateHeldPiece());
+            BlockPieceInstance targetPiece = sourceType == DragSourceType.TraySlot
+                ? _spawner?.GetPiece(slotIndex)
+                : _holdSlot?.HeldPiece;
 
-            if (!rotated)
+            if (targetPiece == null || targetPiece.Shape == null)
             {
-                return true; // Consume tap on empty slot while still in Rotate mode
+                return true; // Consume tap on empty slot while staying in Rotate mode
             }
 
+            if (targetPiece.Shape.IsRotationallySymmetric())
+            {
+                OnBoosterFeedback?.Invoke("ALREADY SYMMETRIC!");
+                return true;
+            }
+
+            // Always verify & consume free charge or Gold BEFORE mutating the piece
             if (FreeRotatesLeft > 0)
             {
                 FreeRotatesLeft--;
             }
             else if (_save == null || !_save.TrySpendGold(RotateGoldCost))
             {
+                OnBoosterFeedback?.Invoke($"NEED {RotateGoldCost} GOLD!");
                 CancelTargeting();
                 return true;
             }
 
+            bool rotated = sourceType == DragSourceType.TraySlot
+                ? (_spawner != null && _spawner.RotatePieceInSlot(slotIndex))
+                : (_holdSlot != null && _holdSlot.RotateHeldPiece());
+
             CancelTargeting();
             OnBoostersChanged?.Invoke();
-            OnPieceRotated?.Invoke();
+            if (rotated)
+            {
+                OnPieceRotated?.Invoke();
+            }
             return true;
         }
 

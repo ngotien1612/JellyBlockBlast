@@ -98,6 +98,38 @@ namespace JellyBlockBlast.Core
             }
             return new BlockShapeData($"{Id}_R", Tier, Weight, rotated);
         }
+
+        /// <summary>
+        /// Zero-GC check returning true if this shape is identical after a 90-degree CW rotation
+        /// (e.g. 1x1, 2x2, 3x3 squares).
+        /// </summary>
+        public bool IsRotationallySymmetric()
+        {
+            if (Width != Height)
+            {
+                return false;
+            }
+
+            if (Cells.Length <= 1)
+            {
+                return true;
+            }
+
+            uint origMask = 0u;
+            uint rotMask = 0u;
+            for (int i = 0; i < Cells.Length; i++)
+            {
+                int x = Cells[i].x;
+                int y = Cells[i].y;
+                origMask |= 1u << (y * 5 + x);
+
+                int rx = y;
+                int ry = Width - 1 - x;
+                rotMask |= 1u << (ry * 5 + rx);
+            }
+
+            return origMask == rotMask;
+        }
     }
 
     [Serializable]
