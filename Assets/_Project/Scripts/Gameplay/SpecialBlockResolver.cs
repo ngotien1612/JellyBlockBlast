@@ -263,8 +263,60 @@ namespace JellyBlockBlast.Gameplay
         }
 
         /// <summary>
-        /// Resolves a Hammer 3x3 booster strike centered on (centerCol, centerRow),
-        /// triggering any Special Blocks inside the blast radius and respecting Ice/Gem/Countdown Bomb rules.
+        /// Resolves a Cross Laser ('+') booster strike centered on (centerCol, centerRow),
+        /// clearing the entire row and entire column (up to 15 cells), triggering any Special Blocks
+        /// along the cross, and respecting Ice (1 damage), Gem, Countdown Bomb, and Boss rules.
+        /// </summary>
+        public ClearResolutionResult ResolveCrossLaser(GridManager grid, int centerCol, int centerRow)
+        {
+            _result.Reset();
+            _seedCells.Clear();
+            _cellsToClear.Clear();
+            _triggeredCoords.Clear();
+            _specialQueue.Clear();
+
+            if (grid == null || !grid.IsInBounds(centerCol, centerRow))
+            {
+                return _result;
+            }
+
+            for (int c = 0; c < GridManager.GridSize; c++)
+            {
+                if (grid.IsOccupied(c, centerRow))
+                {
+                    Vector2Int pos = new Vector2Int(c, centerRow);
+                    _seedCells.Add(pos);
+                    _cellsToClear.Add(pos);
+                }
+            }
+
+            for (int r = 0; r < GridManager.GridSize; r++)
+            {
+                if (grid.IsOccupied(centerCol, r))
+                {
+                    Vector2Int pos = new Vector2Int(centerCol, r);
+                    _seedCells.Add(pos);
+                    _cellsToClear.Add(pos);
+                }
+            }
+
+            if (_cellsToClear.Count == 0)
+            {
+                return _result;
+            }
+
+            ResolveSpecialChainReactions(grid);
+
+            _result.TotalCellsCleared = _cellsToClear.Count;
+            _result.SpecialExtraCells = Mathf.Max(0, _cellsToClear.Count - _seedCells.Count);
+
+            grid.ClearCells(_cellsToClear, extraBurstPerCell: 5, out CellClearSummary summary);
+            _result.ClearSummary = summary;
+            return _result;
+        }
+
+        /// <summary>
+        /// Legacy 3x3 smash helper retained for compatibility; active booster now uses ResolveCrossLaser.
         /// </summary>
         public ClearResolutionResult ResolveHammerSmash(GridManager grid, int centerCol, int centerRow)
         {

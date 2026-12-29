@@ -62,6 +62,9 @@ namespace JellyBlockBlast.UI
         private float _popElapsed;
         private float _feedbackTimer;
         private bool _isInitialized;
+        private bool _subscribedLoc;
+        private Text _headerTitleLabel;
+        private Text _closeBtnLabel;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
         public int ActiveRoomIndex => _activeRoomIndex;
@@ -181,7 +184,50 @@ namespace JellyBlockBlast.UI
                 }
             }
 
+            ResolveStaticLabels();
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += HandleLanguageChanged;
+                _subscribedLoc = true;
+            }
+            RefreshStaticLabels();
+
             Hide();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= HandleLanguageChanged;
+                _subscribedLoc = false;
+            }
+        }
+
+        private void HandleLanguageChanged()
+        {
+            RefreshStaticLabels();
+            Refresh();
+        }
+
+        private void ResolveStaticLabels()
+        {
+            if (cardRect != null && _headerTitleLabel == null)
+            {
+                _headerTitleLabel = cardRect.Find("Title")?.GetComponent<Text>();
+            }
+            if (closeButton != null && _closeBtnLabel == null)
+            {
+                _closeBtnLabel = (closeButton.transform.Find("Label") ?? closeButton.transform.Find("Text"))?.GetComponent<Text>()
+                    ?? closeButton.GetComponentInChildren<Text>(true);
+            }
+        }
+
+        private void RefreshStaticLabels()
+        {
+            ResolveStaticLabels();
+            if (_headerTitleLabel != null) _headerTitleLabel.text = Loc.Get("room.title");
+            if (_closeBtnLabel != null) _closeBtnLabel.text = Loc.Get("room.close");
         }
 
         public void Show(int roomIndex = 0)
@@ -226,7 +272,7 @@ namespace JellyBlockBlast.UI
 
             if (!_save.TryUnlockRoomItem(item.ItemId, item.StarCost))
             {
-                SetFeedback($"NEED {item.StarCost} STARS! PLAY LEVELS TO EARN MORE.");
+                SetFeedback(Loc.Format("room.need_stars_fmt", item.StarCost));
                 return false;
             }
 
@@ -261,13 +307,13 @@ namespace JellyBlockBlast.UI
                 {
                     SpawnSparklesAtLayer(roomStageRect, 28);
                 }
-                SetFeedback($"ROOM COMPLETE! +{room.CompletionGoldReward} GOLD & {room.BonusThemeDisplayName.ToUpperInvariant()} UNLOCKED!");
+                SetFeedback(Loc.Format("room.complete_msg_fmt", room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant()));
                 _onRoomCompletedCallback?.Invoke(room.RoomId, room.CompletionGoldReward, room.BonusThemeId);
                 Refresh();
             }
             else
             {
-                SetFeedback($"PLACED {item.DisplayName.ToUpperInvariant()}!");
+                SetFeedback(Loc.Format("room.placed_msg_fmt", item.DisplayName.ToUpperInvariant()));
             }
 
             return true;
@@ -283,7 +329,7 @@ namespace JellyBlockBlast.UI
 
             if (starsBalanceText != null)
             {
-                starsBalanceText.text = $"★ {availStars} STARS";
+                starsBalanceText.text = Loc.Format("room.stars_fmt", availStars);
             }
 
             Color activeTab = new Color(0.24f, 0.72f, 0.98f, 1f);
@@ -342,19 +388,19 @@ namespace JellyBlockBlast.UI
                     if (unlocked)
                     {
                         itemButtonBgs[i].color = new Color(0.18f, 0.62f, 0.40f, 0.94f);
-                        itemCostTexts[i].text = "PLACED ✓";
+                        itemCostTexts[i].text = Loc.Get("room.placed");
                         itemCostTexts[i].color = new Color(0.86f, 1.0f, 0.92f, 1f);
                     }
                     else if (canAfford)
                     {
                         itemButtonBgs[i].color = new Color(0.98f, 0.74f, 0.16f, 1f);
-                        itemCostTexts[i].text = $"UNLOCK  ★ {item.StarCost}";
+                        itemCostTexts[i].text = Loc.Format("room.unlock_fmt", item.StarCost);
                         itemCostTexts[i].color = new Color(0.16f, 0.10f, 0.02f, 1f);
                     }
                     else
                     {
                         itemButtonBgs[i].color = new Color(0.20f, 0.23f, 0.40f, 0.88f);
-                        itemCostTexts[i].text = $"★ {item.StarCost} STARS";
+                        itemCostTexts[i].text = Loc.Format("room.cost_fmt", item.StarCost);
                         itemCostTexts[i].color = new Color(0.70f, 0.76f, 0.92f, 0.85f);
                     }
                 }
@@ -364,8 +410,8 @@ namespace JellyBlockBlast.UI
             {
                 bool completed = _save.IsRoomCompleted(room.RoomId);
                 roomProgressText.text = completed
-                    ? $"{room.DisplayName.ToUpperInvariant()} COMPLETE!  •  +{room.CompletionGoldReward}G & {room.BonusThemeDisplayName.ToUpperInvariant()} UNLOCKED"
-                    : $"PROGRESS {unlockedCount}/6  •  COMPLETE FOR +{room.CompletionGoldReward}G + {room.BonusThemeDisplayName.ToUpperInvariant()}";
+                    ? Loc.Format("room.progress_done_fmt", room.DisplayName.ToUpperInvariant(), room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant())
+                    : Loc.Format("room.progress_fmt", unlockedCount, room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant());
             }
         }
 

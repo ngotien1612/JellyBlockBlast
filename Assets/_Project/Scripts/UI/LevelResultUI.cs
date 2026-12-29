@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using JellyBlockBlast.Core;
 
 namespace JellyBlockBlast.UI
 {
@@ -22,6 +23,8 @@ namespace JellyBlockBlast.UI
         private Action _homeAction;
         private bool _isAnimatingIn;
         private float _animElapsed;
+        private bool _subscribedLoc;
+        private Text _homeButtonLabel;
 
         public void SetReferences(
             GameObject root,
@@ -64,7 +67,34 @@ namespace JellyBlockBlast.UI
                 homeButton.onClick.AddListener(() => _homeAction?.Invoke());
             }
 
+            if (homeButton != null && _homeButtonLabel == null)
+            {
+                _homeButtonLabel = (homeButton.transform.Find("Label") ?? homeButton.transform.Find("Text"))?.GetComponent<Text>()
+                    ?? homeButton.GetComponentInChildren<Text>(true);
+            }
+
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += RefreshLocalizedTexts;
+                _subscribedLoc = true;
+            }
+            RefreshLocalizedTexts();
+
             Hide();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= RefreshLocalizedTexts;
+                _subscribedLoc = false;
+            }
+        }
+
+        public void RefreshLocalizedTexts()
+        {
+            if (_homeButtonLabel != null) _homeButtonLabel.text = Loc.Get("result.home");
         }
 
         public void ShowVictory(
@@ -80,12 +110,12 @@ namespace JellyBlockBlast.UI
 
             if (headerText != null)
             {
-                headerText.text = $"LEVEL {levelNumber} CLEAR!";
+                headerText.text = Loc.Format("result.win_fmt", levelNumber);
                 headerText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
             }
             if (subHeaderText != null)
             {
-                subHeaderText.text = newStars > 0 ? $"+{newStars} NEW STAR{(newStars > 1 ? "S" : "")}!" : "WELL PLAYED!";
+                subHeaderText.text = newStars > 0 ? Loc.Format("result.new_stars_fmt", newStars) : Loc.Get("result.well_played");
                 subHeaderText.color = new Color(1.0f, 0.85f, 0.25f, 1f);
             }
             if (starsDisplayText != null)
@@ -100,11 +130,11 @@ namespace JellyBlockBlast.UI
             }
             if (rewardValueText != null)
             {
-                rewardValueText.text = $"+{goldReward:N0} GOLD";
+                rewardValueText.text = Loc.Format("result.gold_fmt", goldReward.ToString("N0"));
             }
             if (primaryButtonLabel != null)
             {
-                primaryButtonLabel.text = hasNextLevel ? "NEXT LEVEL" : $"REPLAY LVL {levelNumber}";
+                primaryButtonLabel.text = hasNextLevel ? Loc.Get("result.next_level") : Loc.Format("result.replay_lvl_fmt", levelNumber);
             }
 
             OpenWithAnimation();
@@ -116,12 +146,12 @@ namespace JellyBlockBlast.UI
 
             if (headerText != null)
             {
-                headerText.text = $"LEVEL {levelNumber} FAILED";
+                headerText.text = Loc.Format("result.fail_fmt", levelNumber);
                 headerText.color = new Color(1.0f, 0.42f, 0.45f, 1f);
             }
             if (subHeaderText != null)
             {
-                subHeaderText.text = string.IsNullOrEmpty(reason) ? "NO MOVES LEFT" : reason;
+                subHeaderText.text = string.IsNullOrEmpty(reason) ? Loc.Get("fx.no_moves") : reason;
                 subHeaderText.color = new Color(0.95f, 0.78f, 0.80f, 1f);
             }
             if (starsDisplayText != null)
@@ -136,11 +166,11 @@ namespace JellyBlockBlast.UI
             }
             if (rewardValueText != null)
             {
-                rewardValueText.text = "TRY AGAIN";
+                rewardValueText.text = Loc.Get("result.try_again");
             }
             if (primaryButtonLabel != null)
             {
-                primaryButtonLabel.text = "RETRY LEVEL";
+                primaryButtonLabel.text = Loc.Get("result.retry_level");
             }
 
             OpenWithAnimation();
@@ -159,20 +189,20 @@ namespace JellyBlockBlast.UI
 
             if (headerText != null)
             {
-                headerText.text = "DAILY COMPLETE!";
+                headerText.text = Loc.Get("result.daily_win");
                 headerText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
             }
             if (subHeaderText != null)
             {
                 subHeaderText.text = firstCompletionToday
-                    ? $"{dateKey}  •  STREAK: {streak} DAY{(streak > 1 ? "S" : "")}"
-                    : $"{dateKey}  •  REPLAY HIGH SCORE!";
+                    ? Loc.Format("result.daily_streak_fmt", dateKey, streak)
+                    : Loc.Format("result.daily_replay_sub_fmt", dateKey);
                 subHeaderText.color = new Color(1.0f, 0.85f, 0.25f, 1f);
             }
             if (starsDisplayText != null)
             {
                 starsDisplayText.gameObject.SetActive(true);
-                starsDisplayText.text = firstCompletionToday ? $"✓  +{bonusStars} ★" : "✓  COMPLETED";
+                starsDisplayText.text = firstCompletionToday ? $"✓  +{bonusStars} ★" : Loc.Get("menu.daily_done");
                 starsDisplayText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
             }
             if (scoreValueText != null)
@@ -181,11 +211,13 @@ namespace JellyBlockBlast.UI
             }
             if (rewardValueText != null)
             {
-                rewardValueText.text = firstCompletionToday ? $"+{goldReward:N0} GOLD  •  +{bonusStars} ★" : "DAILY REWARD CLAIMED";
+                rewardValueText.text = firstCompletionToday
+                    ? $"{Loc.Format("result.gold_fmt", goldReward.ToString("N0"))}  •  +{bonusStars} ★"
+                    : Loc.Get("result.daily_claimed");
             }
             if (primaryButtonLabel != null)
             {
-                primaryButtonLabel.text = "PLAY AGAIN";
+                primaryButtonLabel.text = Loc.Get("gameover.play_again");
             }
 
             OpenWithAnimation();
@@ -197,18 +229,18 @@ namespace JellyBlockBlast.UI
 
             if (headerText != null)
             {
-                headerText.text = "DAILY CHALLENGE";
+                headerText.text = Loc.Get("result.daily_title");
                 headerText.color = new Color(1.0f, 0.48f, 0.42f, 1f);
             }
             if (subHeaderText != null)
             {
-                subHeaderText.text = $"{dateKey}  •  GOAL: {targetScore:N0}";
+                subHeaderText.text = Loc.Format("result.daily_goal_fmt", dateKey, targetScore.ToString("N0"));
                 subHeaderText.color = new Color(0.95f, 0.80f, 0.82f, 1f);
             }
             if (starsDisplayText != null)
             {
                 starsDisplayText.gameObject.SetActive(true);
-                starsDisplayText.text = "NO MOVES LEFT";
+                starsDisplayText.text = Loc.Get("fx.no_moves");
                 starsDisplayText.color = new Color(0.75f, 0.78f, 0.92f, 0.9f);
             }
             if (scoreValueText != null)
@@ -217,11 +249,11 @@ namespace JellyBlockBlast.UI
             }
             if (rewardValueText != null)
             {
-                rewardValueText.text = "TRY SAME SEED";
+                rewardValueText.text = Loc.Get("result.try_same_seed");
             }
             if (primaryButtonLabel != null)
             {
-                primaryButtonLabel.text = "RETRY DAILY";
+                primaryButtonLabel.text = Loc.Get("result.retry_daily");
             }
 
             OpenWithAnimation();

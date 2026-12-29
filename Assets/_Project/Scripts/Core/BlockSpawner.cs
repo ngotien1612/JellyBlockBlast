@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using JellyBlockBlast.Data;
 
 namespace JellyBlockBlast.Core
@@ -28,6 +29,18 @@ namespace JellyBlockBlast.Core
         private GridManager _grid;
         private int _hiddenSlotIndex = -1;
         private System.Random _seededRng;
+
+        private bool _rotateHighlightActive;
+        private int _hintSlotIndex = -1;
+        private float _cueAnimTimer;
+        private Texture2D _rotateBadgeTex;
+        private Sprite _rotateBadgeSprite;
+        private readonly Image[] _rotateBadgeImages = new Image[TraySlotCount];
+        private readonly RectTransform[] _hintFrameRects = new RectTransform[TraySlotCount];
+        private readonly Image[][] _hintFrameEdges = new Image[TraySlotCount][];
+
+        public bool IsRotateHighlightActive => _rotateHighlightActive;
+        public int HintSlotIndex => _hintSlotIndex;
 
         public bool IsDeterministicSeeded => _seededRng != null;
 
@@ -82,12 +95,178 @@ namespace JellyBlockBlast.Core
             _skin = skin;
             _grid = grid;
 
+            EnsureRotateBadgeSprite();
+
             for (int i = 0; i < TraySlotCount; i++)
             {
                 if (slotPreviews[i] != null)
                 {
                     slotPreviews[i].EnsureBuilt();
                 }
+                EnsureSlotOverlayCues(i);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_rotateBadgeSprite != null) Destroy(_rotateBadgeSprite);
+            if (_rotateBadgeTex != null) Destroy(_rotateBadgeTex);
+        }
+
+        private void EnsureSlotOverlayCues(int slotIdx)
+        {
+            RectTransform slotRt = slotRects[slotIdx];
+            if (slotRt == null) return;
+
+            if (_rotateBadgeImages[slotIdx] == null)
+            {
+                Transform existing = slotRt.Find("RotateCueBadge");
+                if (existing != null)
+                {
+                    _rotateBadgeImages[slotIdx] = existing.GetComponent<Image>();
+                }
+                else
+                {
+                    var go = new GameObject("RotateCueBadge", typeof(RectTransform), typeof(Image));
+                    go.transform.SetParent(slotRt, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(1f, 1f);
+                    rt.anchorMax = new Vector2(1f, 1f);
+                    rt.pivot = new Vector2(1f, 1f);
+                    rt.anchoredPosition = new Vector2(-6f, -6f);
+                    rt.sizeDelta = new Vector2(30f, 30f);
+                    var img = go.GetComponent<Image>();
+                    img.sprite = _rotateBadgeSprite;
+                    img.preserveAspect = true;
+                    img.raycastTarget = false;
+                    go.SetActive(false);
+                    _rotateBadgeImages[slotIdx] = img;
+                }
+            }
+
+            if (_hintFrameRects[slotIdx] == null)
+            {
+                Transform existing = slotRt.Find("HintSlotFrame");
+                if (existing != null)
+                {
+                    _hintFrameRects[slotIdx] = existing as RectTransform;
+                    _hintFrameEdges[slotIdx] = existing.GetComponentsInChildren<Image>(true);
+                }
+                else
+                {
+                    _hintFrameRects[slotIdx] = BuildSlotHollowFrame(slotRt, "HintSlotFrame", 3.5f, out _hintFrameEdges[slotIdx]);
+                    _hintFrameRects[slotIdx].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        public static RectTransform BuildSlotHollowFrame(Transform parent, string name, float thickness, out Image[] edges)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(2f, 2f);
+            rt.offsetMax = new Vector2(-2f, -2f);
+
+            edges = new Image[4];
+            edges[0] = CreateFrameEdge(rt, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -thickness), Vector2.zero);
+            edges[1] = CreateFrameEdge(rt, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, thickness));
+            edges[2] = CreateFrameEdge(rt, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(thickness, 0f));
+            edges[3] = CreateFrameEdge(rt, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-thickness, 0f), Vector2.zero);
+            return rt;
+        }
+
+        private static Image CreateFrameEdge(Transform parent, string name, Vector2 minA, Vector2 maxA, Vector2 offMin, Vector2 offMax)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = offMin;
+            rt.offsetMax = offMax;
+            var img = go.GetComponent<Image>();
+            img.color = new Color(1.0f, 0.88f, 0.28f, 0.92f);
+            img.raycastTarget = false;
+            return img;
+        }
+
+        public static Sprite BuildProceduralRotateBadgeSprite(out Texture2D outTex)
+        {
+            const int size = 64;
+            outTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color[] pixels = new Color[size * size];
+            Color badgeBg = new Color(0.08f, 0.18f, 0.36f, 0.94f);
+            Color rimCol = new Color(0.26f, 0.92f, 1.00f, 1.00f);
+            Color arrowCol = new Color(1.00f, 0.92f, 0.36f, 1.00f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size - 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size - 0.5f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    if (r > 0.48f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+
+                    float aa = Mathf.Clamp01((0.48f - r) / 0.03f);
+                    Color c = badgeBg;
+                    if (r > 0.41f)
+                    {
+                        c = Color.Lerp(badgeBg, rimCol, Mathf.Clamp01((r - 0.41f) / 0.05f));
+                    }
+
+                    // Clockwise 260-degree circular arc + arrowhead at top-right
+                    float ang = Mathf.Atan2(ny, nx) * Mathf.Rad2Deg; // -180..180
+                    bool inArcAngles = !(ang > -55f && ang < 30f);
+                    float arcDist = Mathf.Abs(r - 0.25f);
+                    if (inArcAngles && arcDist < 0.055f)
+                    {
+                        float t = Mathf.Clamp01(1f - arcDist / 0.055f);
+                        c = Color.Lerp(c, arrowCol, t);
+                    }
+
+                    // Arrowhead triangle pointing down-right at (0.24, 0.11)
+                    if (PointInTri(nx, ny, 0.12f, 0.14f, 0.36f, 0.18f, 0.26f, -0.04f))
+                    {
+                        c = arrowCol;
+                    }
+
+                    c.a *= aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            outTex.SetPixels(pixels);
+            outTex.Apply();
+            return Sprite.Create(outTex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static bool PointInTri(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
+        {
+            float d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+            float d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+            float d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+            bool hasNeg = (d1 < 0f) || (d2 < 0f) || (d3 < 0f);
+            bool hasPos = (d1 > 0f) || (d2 > 0f) || (d3 > 0f);
+            return !(hasNeg && hasPos);
+        }
+
+        private void EnsureRotateBadgeSprite()
+        {
+            if (_rotateBadgeSprite == null)
+            {
+                _rotateBadgeSprite = BuildProceduralRotateBadgeSprite(out _rotateBadgeTex);
             }
         }
 
@@ -150,12 +329,123 @@ namespace JellyBlockBlast.Core
 
         public void SetRotateHighlight(bool active)
         {
+            _rotateHighlightActive = active;
+            _cueAnimTimer = 0f;
+
             for (int i = 0; i < TraySlotCount; i++)
             {
-                if (slotRects[i] != null)
+                EnsureSlotOverlayCues(i);
+                bool hasPiece = _pieces[i] != null && _pieces[i].Shape != null && i != _hiddenSlotIndex;
+                bool rotatable = hasPiece && !_pieces[i].Shape.IsRotationallySymmetric();
+
+                if (_rotateBadgeImages[i] != null)
                 {
-                    bool highlight = active && _pieces[i] != null;
-                    slotRects[i].localScale = highlight ? Vector3.one * 1.05f : Vector3.one;
+                    _rotateBadgeImages[i].gameObject.SetActive(active && rotatable);
+                }
+
+                if (slotRects[i] != null && !active && _hintSlotIndex != i)
+                {
+                    slotRects[i].localScale = Vector3.one;
+                }
+                if (slotPreviews[i] != null && slotPreviews[i].RectTransform != null && (!active || !rotatable))
+                {
+                    slotPreviews[i].RectTransform.localRotation = Quaternion.identity;
+                    slotPreviews[i].RectTransform.localScale = Vector3.one;
+                }
+            }
+
+            RefreshVisuals();
+        }
+
+        public void SetHintSlotHighlight(int slotIndex)
+        {
+            _hintSlotIndex = (slotIndex >= 0 && slotIndex < TraySlotCount) ? slotIndex : -1;
+
+            for (int i = 0; i < TraySlotCount; i++)
+            {
+                EnsureSlotOverlayCues(i);
+                bool active = (i == _hintSlotIndex) && _pieces[i] != null;
+                if (_hintFrameRects[i] != null)
+                {
+                    _hintFrameRects[i].gameObject.SetActive(active);
+                }
+                if (!active && !_rotateHighlightActive && slotRects[i] != null)
+                {
+                    slotRects[i].localScale = Vector3.one;
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (!_rotateHighlightActive && _hintSlotIndex < 0)
+            {
+                return;
+            }
+
+            _cueAnimTimer += Time.unscaledDeltaTime;
+
+            if (_rotateHighlightActive)
+            {
+                for (int i = 0; i < TraySlotCount; i++)
+                {
+                    bool hasPiece = _pieces[i] != null && _pieces[i].Shape != null && i != _hiddenSlotIndex;
+                    bool rotatable = hasPiece && !_pieces[i].Shape.IsRotationallySymmetric();
+
+                    if (slotRects[i] != null)
+                    {
+                        if (rotatable)
+                        {
+                            float s = 1.04f + 0.04f * Mathf.Sin(_cueAnimTimer * 6.0f + i * 0.9f);
+                            slotRects[i].localScale = new Vector3(s, s, 1f);
+                        }
+                        else
+                        {
+                            slotRects[i].localScale = hasPiece ? Vector3.one * 0.92f : Vector3.one;
+                        }
+                    }
+
+                    if (slotPreviews[i] != null && slotPreviews[i].RectTransform != null)
+                    {
+                        if (rotatable)
+                        {
+                            float angle = Mathf.Sin(_cueAnimTimer * 8.2f + i * 1.1f) * 6.5f;
+                            slotPreviews[i].RectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+                        }
+                        else
+                        {
+                            slotPreviews[i].RectTransform.localRotation = Quaternion.identity;
+                        }
+                    }
+
+                    if (_rotateBadgeImages[i] != null && _rotateBadgeImages[i].gameObject.activeSelf)
+                    {
+                        float bp = 0.85f + 0.15f * Mathf.Sin(_cueAnimTimer * 7f + i);
+                        _rotateBadgeImages[i].color = new Color(1f, 1f, 1f, bp);
+                    }
+                }
+            }
+            else if (_hintSlotIndex >= 0 && _hintSlotIndex < TraySlotCount)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(_cueAnimTimer * 5.8f);
+                RectTransform rt = slotRects[_hintSlotIndex];
+                if (rt != null)
+                {
+                    float s = Mathf.Lerp(1.00f, 1.06f, pulse);
+                    rt.localScale = new Vector3(s, s, 1f);
+                }
+
+                Image[] edges = _hintFrameEdges[_hintSlotIndex];
+                if (edges != null)
+                {
+                    Color c = Color.Lerp(
+                        new Color(0.30f, 0.94f, 1.00f, 0.60f),
+                        new Color(1.00f, 0.90f, 0.28f, 0.98f),
+                        pulse);
+                    for (int e = 0; e < edges.Length; e++)
+                    {
+                        if (edges[e] != null) edges[e].color = c;
+                    }
                 }
             }
         }
@@ -305,13 +595,23 @@ namespace JellyBlockBlast.Core
                 }
 
                 bool canFit = _grid == null || _grid.CanPlaceAnywhere(_pieces[i].Shape);
+                bool dimPiece = _rotateHighlightActive
+                    ? _pieces[i].Shape.IsRotationallySymmetric()
+                    : !canFit;
+
                 Vector2 boxSize = rect.rect.size;
                 if (boxSize.x < 10f || boxSize.y < 10f)
                 {
                     boxSize = new Vector2(160f, 160f);
                 }
 
-                view.RenderFitInBox(_pieces[i], _skin, boxSize, maxCellSize: 42f, dimmed: !canFit);
+                view.RenderFitInBox(_pieces[i], _skin, boxSize, maxCellSize: 42f, dimmed: dimPiece);
+
+                if (_rotateBadgeImages[i] != null)
+                {
+                    bool showRotateBadge = _rotateHighlightActive && !_pieces[i].Shape.IsRotationallySymmetric();
+                    _rotateBadgeImages[i].gameObject.SetActive(showRotateBadge);
+                }
             }
         }
 

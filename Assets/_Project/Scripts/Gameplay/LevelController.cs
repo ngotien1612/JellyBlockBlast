@@ -177,27 +177,20 @@ namespace JellyBlockBlast.Gameplay
             }
 
             _sb.Clear();
-            _sb.Append("LVL ");
-            _sb.Append(CurrentLevel.levelNumber);
+            _sb.Append(Loc.Format("obj.lvl_fmt", CurrentLevel.levelNumber));
             _sb.Append("  |  ");
 
             bool anyObj = false;
             if (CurrentLevel.targetScore > 0)
             {
-                _sb.Append("SCORE ");
-                _sb.Append(Mathf.Min(currentScore, CurrentLevel.targetScore));
-                _sb.Append('/');
-                _sb.Append(CurrentLevel.targetScore);
+                _sb.Append(Loc.Format("obj.score_fmt", Mathf.Min(currentScore, CurrentLevel.targetScore), CurrentLevel.targetScore));
                 anyObj = true;
             }
 
             if (CurrentLevel.targetGems > 0)
             {
                 if (anyObj) _sb.Append("  •  ");
-                _sb.Append("GEMS ");
-                _sb.Append(Mathf.Min(GemsCollected, CurrentLevel.targetGems));
-                _sb.Append('/');
-                _sb.Append(CurrentLevel.targetGems);
+                _sb.Append(Loc.Format("obj.gems_fmt", Mathf.Min(GemsCollected, CurrentLevel.targetGems), CurrentLevel.targetGems));
                 anyObj = true;
             }
 
@@ -205,9 +198,7 @@ namespace JellyBlockBlast.Gameplay
             {
                 if (anyObj) _sb.Append("  •  ");
                 int remIce = grid.CountRemainingIce();
-                _sb.Append("ICE ");
-                _sb.Append(remIce);
-                _sb.Append(" LEFT");
+                _sb.Append(Loc.Format("obj.ice_fmt", remIce));
                 anyObj = true;
             }
 
@@ -217,12 +208,11 @@ namespace JellyBlockBlast.Gameplay
                 int hp = grid.GetBossHp();
                 if (hp > 0)
                 {
-                    _sb.Append("BOSS HP: ");
-                    _sb.Append(hp);
+                    _sb.Append(Loc.Format("obj.boss_hp_fmt", hp));
                 }
                 else
                 {
-                    _sb.Append("BOSS KO!");
+                    _sb.Append(Loc.Get("obj.boss_ko"));
                 }
             }
 

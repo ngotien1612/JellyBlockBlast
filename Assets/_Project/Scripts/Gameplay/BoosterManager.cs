@@ -9,12 +9,13 @@ namespace JellyBlockBlast.Gameplay
     {
         None = 0,
         Rotate = 1,
-        Hammer = 2
+        Hammer = 2,
+        CrossLaser = 2
     }
 
     /// <summary>
-    /// Manages the 3 Rescue Boosters (Rotate, Refresh, Hammer 3x3):
-    /// Free starter uses per run, Gold pricing afterward, and clean targeting/cancel states.
+    /// Manages the 3 Rescue Boosters (Rotate 90°, Refresh Wave, Cross Laser '+'):
+    /// Free starter uses per run, Gold pricing afterward, live '+' board preview, and first-use tips.
     /// </summary>
     public class BoosterManager : MonoBehaviour
     {
@@ -30,10 +31,13 @@ namespace JellyBlockBlast.Gameplay
         public int FreeRefreshesLeft { get; private set; }
         public int FreeHammersLeft { get; private set; }
         public BoosterTargetingMode ActiveMode { get; private set; } = BoosterTargetingMode.None;
+        public bool IsShowingFirstTimeTip { get; private set; }
 
         private SaveManager _save;
         private BlockSpawner _spawner;
         private HoldSlotManager _holdSlot;
+        private GridManager _grid;
+        private Camera _uiCamera;
         private HammerBoardTarget _hammerOverlay;
 
         public event Action OnBoostersChanged;
@@ -53,17 +57,32 @@ namespace JellyBlockBlast.Gameplay
             _save = save;
             _spawner = spawner;
             _holdSlot = holdSlot;
+            _grid = grid;
+            _uiCamera = uiCamera;
 
             if (_hammerOverlay != null)
             {
-                _hammerOverlay.OnBoardTapped = screenPos =>
+                _hammerOverlay.OnBoardHovered = screenPos =>
                 {
-                    if (ActiveMode != BoosterTargetingMode.Hammer || grid == null)
+                    if (ActiveMode != BoosterTargetingMode.Hammer || _grid == null)
                     {
                         return;
                     }
 
-                    if (grid.TryScreenPointToCell(screenPos, uiCamera, out int col, out int row))
+                    if (_grid.TryScreenPointToCell(screenPos, _uiCamera, out int col, out int row))
+                    {
+                        _grid.ShowCrossLaserPreview(col, row);
+                    }
+                };
+
+                _hammerOverlay.OnBoardTapped = screenPos =>
+                {
+                    if (ActiveMode != BoosterTargetingMode.Hammer || _grid == null)
+                    {
+                        return;
+                    }
+
+                    if (_grid.TryScreenPointToCell(screenPos, _uiCamera, out int col, out int row))
                     {
                         OnHammerCellSelected?.Invoke(col, row);
                     }
@@ -97,10 +116,11 @@ namespace JellyBlockBlast.Gameplay
 
             if (!CanAffordRotate())
             {
-                OnBoosterFeedback?.Invoke($"NEED {RotateGoldCost} GOLD!");
+                OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", RotateGoldCost));
                 return;
             }
 
+            IsShowingFirstTimeTip = _save != null && _save.ConsumeFirstTimeRotateTip();
             SetTargetingMode(BoosterTargetingMode.Rotate);
         }
 
@@ -114,10 +134,11 @@ namespace JellyBlockBlast.Gameplay
 
             if (!CanAffordHammer())
             {
-                OnBoosterFeedback?.Invoke($"NEED {HammerGoldCost} GOLD!");
+                OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", HammerGoldCost));
                 return;
             }
 
+            IsShowingFirstTimeTip = _save != null && _save.ConsumeFirstTimeLaserTip();
             SetTargetingMode(BoosterTargetingMode.Hammer);
         }
 
@@ -127,7 +148,7 @@ namespace JellyBlockBlast.Gameplay
 
             if (!CanAffordRefresh())
             {
-                OnBoosterFeedback?.Invoke($"NEED {RefreshGoldCost} GOLD!");
+                OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", RefreshGoldCost));
                 return false;
             }
 
@@ -137,13 +158,19 @@ namespace JellyBlockBlast.Gameplay
             }
             else if (_save == null || !_save.TrySpendGold(RefreshGoldCost))
             {
-                OnBoosterFeedback?.Invoke($"NEED {RefreshGoldCost} GOLD!");
+                OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", RefreshGoldCost));
                 return false;
             }
 
             _spawner?.SpawnWave(currentScore, currentCombo);
             OnBoostersChanged?.Invoke();
             OnTrayRefreshed?.Invoke();
+
+            if (_save != null && _save.ConsumeFirstTimeRefreshTip())
+            {
+                OnBoosterFeedback?.Invoke(Loc.Get("booster.tip_refresh"));
+            }
+
             return true;
         }
 
@@ -169,7 +196,7 @@ namespace JellyBlockBlast.Gameplay
 
             if (targetPiece.Shape.IsRotationallySymmetric())
             {
-                OnBoosterFeedback?.Invoke("ALREADY SYMMETRIC!");
+                OnBoosterFeedback?.Invoke(Loc.Get("booster.symmetric"));
                 return true;
             }
 
@@ -180,7 +207,7 @@ namespace JellyBlockBlast.Gameplay
             }
             else if (_save == null || !_save.TrySpendGold(RotateGoldCost))
             {
-                OnBoosterFeedback?.Invoke($"NEED {RotateGoldCost} GOLD!");
+                OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", RotateGoldCost));
                 CancelTargeting();
                 return true;
             }
@@ -215,13 +242,14 @@ namespace JellyBlockBlast.Gameplay
                 return true;
             }
 
-            OnBoosterFeedback?.Invoke($"NEED {HammerGoldCost} GOLD!");
+            OnBoosterFeedback?.Invoke(Loc.Format("booster.need_gold_fmt", HammerGoldCost));
             CancelTargeting();
             return false;
         }
 
         public void CancelTargeting()
         {
+            IsShowingFirstTimeTip = false;
             SetTargetingMode(BoosterTargetingMode.None);
         }
 
@@ -230,11 +258,22 @@ namespace JellyBlockBlast.Gameplay
             ActiveMode = mode;
 
             _spawner?.SetRotateHighlight(mode == BoosterTargetingMode.Rotate);
-            _holdSlot?.SetHighlighted(mode == BoosterTargetingMode.Rotate && _holdSlot.HasPiece);
+            _holdSlot?.SetRotateHighlight(mode == BoosterTargetingMode.Rotate);
 
+            bool laserActive = mode == BoosterTargetingMode.Hammer;
             if (_hammerOverlay != null)
             {
-                _hammerOverlay.gameObject.SetActive(mode == BoosterTargetingMode.Hammer);
+                _hammerOverlay.gameObject.SetActive(laserActive);
+            }
+
+            if (laserActive && _grid != null)
+            {
+                _grid.TryFindBestCrossLaserCell(out int bestCol, out int bestRow);
+                _grid.ShowCrossLaserPreview(bestCol, bestRow);
+            }
+            else
+            {
+                _grid?.ClearCrossLaserPreview();
             }
 
             OnTargetingModeChanged?.Invoke(mode);

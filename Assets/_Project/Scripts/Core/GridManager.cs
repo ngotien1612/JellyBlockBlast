@@ -77,11 +77,24 @@ namespace JellyBlockBlast.Core
         private BoardThemeSO _theme;
         private bool _isBuilt;
 
+        private bool _isLaserPreviewActive;
+        private int _laserPreviewCol = -1;
+        private int _laserPreviewRow = -1;
+        private bool _isHintPreviewActive;
+        private BlockPieceInstance _hintPiece;
+        private int _hintOriginCol = -1;
+        private int _hintOriginRow = -1;
+        private float _overlayPulseTimer;
+
         public float CellSize { get; private set; } = 80f;
         public float CellGap { get; private set; } = 6f;
         public float CellStep => CellSize + CellGap;
         public RectTransform GridAreaRect => gridAreaRect;
         public RectTransform BoardFrameRect => boardFrameRect;
+        public bool IsLaserPreviewActive => _isLaserPreviewActive;
+        public Vector2Int LaserPreviewCell => new Vector2Int(_laserPreviewCol, _laserPreviewRow);
+        public bool IsHintPreviewActive => _isHintPreviewActive;
+        public Vector2Int HintOriginCell => new Vector2Int(_hintOriginCol, _hintOriginRow);
 
         public event Action<Vector2, Color, int> OnCellBurstRequested;
 
@@ -563,18 +576,90 @@ namespace JellyBlockBlast.Core
 
         private void Update()
         {
+            float dt = Time.deltaTime;
+
+            if (_isLaserPreviewActive || _isHintPreviewActive)
+            {
+                _overlayPulseTimer += Time.unscaledDeltaTime;
+                TickOverlayPreviewPulse();
+            }
+
             if (_animatingVisuals.Count == 0)
             {
                 return;
             }
 
-            float dt = Time.deltaTime;
             for (int i = _animatingVisuals.Count - 1; i >= 0; i--)
             {
                 BlockCellVisual visual = _animatingVisuals[i];
                 if (visual == null || visual.TickAnimation(dt))
                 {
                     _animatingVisuals.RemoveAt(i);
+                }
+            }
+        }
+
+        private void TickOverlayPreviewPulse()
+        {
+            float pulse = 0.5f + 0.5f * Mathf.Sin(_overlayPulseTimer * 6.2f);
+
+            if (_isLaserPreviewActive && IsInBounds(_laserPreviewCol, _laserPreviewRow))
+            {
+                Color beamCol = Color.Lerp(
+                    new Color(0.20f, 0.90f, 1.00f, 0.34f),
+                    new Color(1.00f, 0.76f, 0.22f, 0.62f),
+                    pulse);
+
+                if (_rowHighlights[_laserPreviewRow] != null)
+                {
+                    _rowHighlights[_laserPreviewRow].color = beamCol;
+                }
+                if (_colHighlights[_laserPreviewCol] != null)
+                {
+                    _colHighlights[_laserPreviewCol].color = beamCol;
+                }
+                if (_ghostImages[0] != null)
+                {
+                    _ghostImages[0].color = Color.Lerp(
+                        new Color(0.32f, 0.96f, 1.00f, 0.68f),
+                        new Color(1.00f, 0.92f, 0.38f, 0.94f),
+                        pulse);
+                    float s = CellSize * Mathf.Lerp(1.00f, 1.10f, pulse);
+                    _ghostImages[0].rectTransform.sizeDelta = new Vector2(s, s);
+                }
+                if (boardFrameImage != null)
+                {
+                    Color baseFrame = _theme != null ? _theme.boardFrameColor : new Color(0.22f, 0.26f, 0.45f, 1f);
+                    boardFrameImage.color = Color.Lerp(baseFrame, new Color(0.24f, 0.90f, 1.00f, 1f), 0.38f + 0.28f * pulse);
+                }
+            }
+            else if (_isHintPreviewActive && _hintPiece != null && _hintPiece.Shape != null)
+            {
+                Color baseCol = _skin != null ? _skin.GetColor(_hintPiece.ColorIndex) : new Color(0.45f, 0.95f, 1f, 1f);
+                Color ghostCol = Color.Lerp(baseCol, new Color(1.00f, 0.94f, 0.48f, 1f), 0.32f * pulse);
+                ghostCol.a = Mathf.Lerp(0.22f, 0.56f, pulse);
+                float cellScale = Mathf.Lerp(0.95f, 1.03f, pulse) * CellSize;
+
+                int count = Mathf.Min(_hintPiece.Shape.Cells.Length, MaxPieceCells);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_ghostImages[i] != null && _ghostImages[i].gameObject.activeSelf)
+                    {
+                        _ghostImages[i].color = ghostCol;
+                        _ghostImages[i].rectTransform.sizeDelta = new Vector2(cellScale, cellScale);
+                    }
+                }
+
+                Color lineCol = new Color(1.00f, 0.90f, 0.36f, Mathf.Lerp(0.18f, 0.42f, pulse));
+                for (int i = 0; i < _previewRows.Count; i++)
+                {
+                    int r = _previewRows[i];
+                    if (_rowHighlights[r] != null) _rowHighlights[r].color = lineCol;
+                }
+                for (int i = 0; i < _previewCols.Count; i++)
+                {
+                    int c = _previewCols[i];
+                    if (_colHighlights[c] != null) _colHighlights[c].color = lineCol;
                 }
             }
         }
@@ -744,6 +829,8 @@ namespace JellyBlockBlast.Core
 
         public void ShowPreview(BlockPieceInstance piece, int originCol, int originRow)
         {
+            ClearCrossLaserPreview();
+            ClearHintPreview();
             ClearPreview();
             if (piece == null || piece.Shape == null || !CanPlace(piece.Shape, originCol, originRow))
             {
@@ -779,25 +866,413 @@ namespace JellyBlockBlast.Core
 
         public void ClearPreview()
         {
+            Color defaultHighlight = _theme != null ? _theme.lineClearHighlightColor : new Color(1f, 0.9f, 0.4f, 0.4f);
+
             for (int i = 0; i < MaxPieceCells; i++)
             {
-                if (_ghostImages[i] != null && _ghostImages[i].gameObject.activeSelf)
+                if (_ghostImages[i] != null)
                 {
-                    _ghostImages[i].gameObject.SetActive(false);
+                    _ghostImages[i].rectTransform.sizeDelta = new Vector2(CellSize, CellSize);
+                    if (_ghostImages[i].gameObject.activeSelf)
+                    {
+                        _ghostImages[i].gameObject.SetActive(false);
+                    }
                 }
             }
 
             for (int i = 0; i < GridSize; i++)
             {
-                if (_rowHighlights[i] != null && _rowHighlights[i].gameObject.activeSelf)
+                if (_rowHighlights[i] != null)
                 {
-                    _rowHighlights[i].gameObject.SetActive(false);
+                    _rowHighlights[i].color = defaultHighlight;
+                    if (_rowHighlights[i].gameObject.activeSelf)
+                    {
+                        _rowHighlights[i].gameObject.SetActive(false);
+                    }
                 }
-                if (_colHighlights[i] != null && _colHighlights[i].gameObject.activeSelf)
+                if (_colHighlights[i] != null)
                 {
-                    _colHighlights[i].gameObject.SetActive(false);
+                    _colHighlights[i].color = defaultHighlight;
+                    if (_colHighlights[i].gameObject.activeSelf)
+                    {
+                        _colHighlights[i].gameObject.SetActive(false);
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns true if row 'row' OR column 'col' contains at least 1 occupied cell for Cross Laser ('+').
+        /// </summary>
+        public bool HasAnyOccupiedInCross(int col, int row)
+        {
+            if (!IsInBounds(col, row))
+            {
+                return false;
+            }
+
+            for (int c = 0; c < GridSize; c++)
+            {
+                if (_cells[c, row].Occupied) return true;
+            }
+            for (int r = 0; r < GridSize; r++)
+            {
+                if (_cells[col, r].Occupied) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Finds the highest-value (col, row) target cell for Cross Laser ('+'),
+        /// prioritizing rows+columns containing Boss, Countdown Bombs, Ice/Gems, and dense occupied blocks.
+        /// </summary>
+        public bool TryFindBestCrossLaserCell(out int bestCol, out int bestRow)
+        {
+            bestCol = 3;
+            bestRow = 4;
+            float bestScore = 0f;
+            bool anyOccupied = false;
+
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    int crossWeight = 0;
+                    for (int x = 0; x < GridSize; x++)
+                    {
+                        if (_cells[x, r].Occupied)
+                        {
+                            anyOccupied = true;
+                            crossWeight += ScoreCellForLaser(_cells[x, r]);
+                        }
+                    }
+                    for (int y = 0; y < GridSize; y++)
+                    {
+                        if (y == r) continue;
+                        if (_cells[c, y].Occupied)
+                        {
+                            anyOccupied = true;
+                            crossWeight += ScoreCellForLaser(_cells[c, y]);
+                        }
+                    }
+
+                    if (crossWeight <= 0)
+                    {
+                        continue;
+                    }
+
+                    float centerBias = 1.0f - (Mathf.Abs(c - 3.5f) + Mathf.Abs(r - 3.5f)) * 0.03f;
+                    float occupiedSelfBonus = _cells[c, r].Occupied ? 0.5f : 0f;
+                    float total = crossWeight + centerBias + occupiedSelfBonus;
+                    if (total > bestScore)
+                    {
+                        bestScore = total;
+                        bestCol = c;
+                        bestRow = r;
+                    }
+                }
+            }
+
+            return anyOccupied;
+        }
+
+        private static int ScoreCellForLaser(CellState cell)
+        {
+            if (!cell.Occupied) return 0;
+            if (cell.BossHp > 0) return 10;
+            if (cell.CountdownMoves > 0) return 8;
+            if (cell.IceHits > 0 && cell.HasGem) return 6;
+            if (cell.IceHits > 0 || cell.HasGem) return 5;
+            if (cell.SpecialType != SpecialBlockType.None) return 5;
+            return 2;
+        }
+
+        public void ShowCrossLaserPreview(int col, int row)
+        {
+            if (!_isBuilt || !IsInBounds(col, row))
+            {
+                return;
+            }
+
+            ClearHintPreview();
+            ClearPreview();
+
+            _isLaserPreviewActive = true;
+            _laserPreviewCol = col;
+            _laserPreviewRow = row;
+
+            if (_rowHighlights[row] != null)
+            {
+                _rowHighlights[row].gameObject.SetActive(true);
+            }
+            if (_colHighlights[col] != null)
+            {
+                _colHighlights[col].gameObject.SetActive(true);
+            }
+            if (_ghostImages[0] != null)
+            {
+                _ghostImages[0].rectTransform.anchoredPosition = GetCellLocalPosition(col, row);
+                _ghostImages[0].gameObject.SetActive(true);
+            }
+
+            TickOverlayPreviewPulse();
+        }
+
+        public void ClearCrossLaserPreview()
+        {
+            if (!_isLaserPreviewActive)
+            {
+                return;
+            }
+
+            _isLaserPreviewActive = false;
+            _laserPreviewCol = -1;
+            _laserPreviewRow = -1;
+
+            if (boardFrameImage != null && _theme != null)
+            {
+                boardFrameImage.color = _theme.boardFrameColor;
+            }
+
+            ClearPreview();
+        }
+
+        /// <summary>
+        /// Zero-GC smart placement search across Tray + Hold pieces for the 6-second Idle Auto-Hint.
+        /// Prioritizes placements that clear 1+ lines (especially hitting obstacles), then same-color Jelly Merge & tight adjacency.
+        /// </summary>
+        public bool TryFindBestHintMove(
+            BlockSpawner spawner,
+            HoldSlotManager holdSlot,
+            out DragSourceType bestSource,
+            out int bestSlotIndex,
+            out BlockPieceInstance bestPiece,
+            out int bestCol,
+            out int bestRow,
+            out int bestLinesCleared)
+        {
+            bestSource = DragSourceType.TraySlot;
+            bestSlotIndex = -1;
+            bestPiece = null;
+            bestCol = -1;
+            bestRow = -1;
+            bestLinesCleared = 0;
+
+            ulong boardMask = GetOccupancyBitmask();
+            int bestScore = int.MinValue;
+
+            if (spawner != null)
+            {
+                for (int i = 0; i < BlockSpawner.TraySlotCount; i++)
+                {
+                    BlockPieceInstance piece = spawner.GetPiece(i);
+                    if (piece != null && piece.Shape != null)
+                    {
+                        EvaluateHintCandidatePiece(
+                            boardMask,
+                            piece,
+                            DragSourceType.TraySlot,
+                            i,
+                            trayPreferenceBonus: 4,
+                            ref bestScore,
+                            ref bestSource,
+                            ref bestSlotIndex,
+                            ref bestPiece,
+                            ref bestCol,
+                            ref bestRow,
+                            ref bestLinesCleared);
+                    }
+                }
+            }
+
+            if (holdSlot != null && holdSlot.HeldPiece != null && holdSlot.HeldPiece.Shape != null)
+            {
+                EvaluateHintCandidatePiece(
+                    boardMask,
+                    holdSlot.HeldPiece,
+                    DragSourceType.HoldSlot,
+                    0,
+                    trayPreferenceBonus: 0,
+                    ref bestScore,
+                    ref bestSource,
+                    ref bestSlotIndex,
+                    ref bestPiece,
+                    ref bestCol,
+                    ref bestRow,
+                    ref bestLinesCleared);
+            }
+
+            return bestPiece != null && bestCol >= 0 && bestRow >= 0;
+        }
+
+        private void EvaluateHintCandidatePiece(
+            ulong boardMask,
+            BlockPieceInstance piece,
+            DragSourceType sourceType,
+            int slotIndex,
+            int trayPreferenceBonus,
+            ref int bestScore,
+            ref DragSourceType bestSource,
+            ref int bestSlotIndex,
+            ref BlockPieceInstance bestPiece,
+            ref int bestCol,
+            ref int bestRow,
+            ref int bestLinesCleared)
+        {
+            BlockShapeData shape = piece.Shape;
+            int colsCount = GridSize - shape.Width + 1;
+            int rowsCount = GridSize - shape.Height + 1;
+            if (colsCount <= 0 || rowsCount <= 0)
+            {
+                return;
+            }
+
+            ulong[] masks = shape.PlacementMasks;
+            Vector2Int[] cells = shape.Cells;
+
+            for (int r = 0; r < rowsCount; r++)
+            {
+                for (int c = 0; c < colsCount; c++)
+                {
+                    ulong pMask = masks[r * colsCount + c];
+                    if ((boardMask & pMask) != 0UL)
+                    {
+                        continue;
+                    }
+
+                    BlockShapeLibrary.SimulatePlaceAndClear(boardMask, pMask, out int linesCleared);
+                    int score = linesCleared * 10000 + cells.Length * 10 + trayPreferenceBonus;
+
+                    if (linesCleared > 0)
+                    {
+                        ulong merged = boardMask | pMask;
+                        for (int rr = 0; rr < GridSize; rr++)
+                        {
+                            if ((merged & BlockShapeLibrary.RowMasks[rr]) == BlockShapeLibrary.RowMasks[rr])
+                            {
+                                for (int xx = 0; xx < GridSize; xx++)
+                                {
+                                    if (_cells[xx, rr].IsObstacle) score += 450;
+                                }
+                            }
+                        }
+                        for (int cc = 0; cc < GridSize; cc++)
+                        {
+                            if ((merged & BlockShapeLibrary.ColMasks[cc]) == BlockShapeLibrary.ColMasks[cc])
+                            {
+                                for (int yy = 0; yy < GridSize; yy++)
+                                {
+                                    if (_cells[cc, yy].IsObstacle) score += 450;
+                                }
+                            }
+                        }
+                    }
+
+                    for (int k = 0; k < cells.Length; k++)
+                    {
+                        int cx = c + cells[k].x;
+                        int cy = r + cells[k].y;
+                        score += ScoreHintNeighbor(cx + 1, cy, piece.ColorIndex);
+                        score += ScoreHintNeighbor(cx - 1, cy, piece.ColorIndex);
+                        score += ScoreHintNeighbor(cx, cy + 1, piece.ColorIndex);
+                        score += ScoreHintNeighbor(cx, cy - 1, piece.ColorIndex);
+                    }
+
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestSource = sourceType;
+                        bestSlotIndex = slotIndex;
+                        bestPiece = piece;
+                        bestCol = c;
+                        bestRow = r;
+                        bestLinesCleared = linesCleared;
+                    }
+                }
+            }
+        }
+
+        private int ScoreHintNeighbor(int nx, int ny, int pieceColorIndex)
+        {
+            if (!IsInBounds(nx, ny))
+            {
+                return 4;
+            }
+            if (!_cells[nx, ny].Occupied)
+            {
+                return 0;
+            }
+            if (!_cells[nx, ny].IsObstacle && _cells[nx, ny].ColorIndex == pieceColorIndex)
+            {
+                return 38;
+            }
+            if (_cells[nx, ny].IsObstacle)
+            {
+                return 28;
+            }
+            return 18;
+        }
+
+        public void ShowHintPreview(BlockPieceInstance piece, int originCol, int originRow)
+        {
+            if (!_isBuilt || _isLaserPreviewActive || piece == null || piece.Shape == null || !CanPlace(piece.Shape, originCol, originRow))
+            {
+                return;
+            }
+
+            ClearPreview();
+
+            _isHintPreviewActive = true;
+            _hintPiece = piece;
+            _hintOriginCol = originCol;
+            _hintOriginRow = originRow;
+            _overlayPulseTimer = 0f;
+
+            Vector2Int[] cells = piece.Shape.Cells;
+            for (int i = 0; i < cells.Length && i < MaxPieceCells; i++)
+            {
+                int c = originCol + cells[i].x;
+                int r = originRow + cells[i].y;
+                Image img = _ghostImages[i];
+                if (img != null)
+                {
+                    img.rectTransform.anchoredPosition = GetCellLocalPosition(c, r);
+                    img.rectTransform.sizeDelta = new Vector2(CellSize, CellSize);
+                    img.gameObject.SetActive(true);
+                }
+            }
+
+            FindPotentialCompletedLines(piece.Shape, originCol, originRow, _previewRows, _previewCols);
+            for (int i = 0; i < _previewRows.Count; i++)
+            {
+                if (_rowHighlights[_previewRows[i]] != null)
+                {
+                    _rowHighlights[_previewRows[i]].gameObject.SetActive(true);
+                }
+            }
+            for (int i = 0; i < _previewCols.Count; i++)
+            {
+                if (_colHighlights[_previewCols[i]] != null)
+                {
+                    _colHighlights[_previewCols[i]].gameObject.SetActive(true);
+                }
+            }
+
+            TickOverlayPreviewPulse();
+        }
+
+        public void ClearHintPreview()
+        {
+            if (!_isHintPreviewActive)
+            {
+                return;
+            }
+
+            _isHintPreviewActive = false;
+            _hintPiece = null;
+            _hintOriginCol = -1;
+            _hintOriginRow = -1;
+            ClearPreview();
         }
 
         private void FindPotentialCompletedLines(
@@ -1363,6 +1838,8 @@ namespace JellyBlockBlast.Core
         public void ResetBoard()
         {
             _bossMoveCounter = 0;
+            ClearCrossLaserPreview();
+            ClearHintPreview();
             ClearPreview();
 
             // Release any in-flight clearing visuals that are no longer referenced by _cells[,]

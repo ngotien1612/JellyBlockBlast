@@ -39,5 +39,12 @@ namespace JellyBlockBlast.Data
 
         // Phase 8: Interactive 3-Step Onboarding Tutorial
         public bool tutorialCompleted;
+
+        // Phase 9A: Bilingual Localization, Idle Auto-Hint & Just-in-Time Booster Tips
+        public string languageCode = "en";
+        public bool autoHintEnabled = true;
+        public bool seenRotateTip;
+        public bool seenRefreshTip;
+        public bool seenLaserTip;
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using JellyBlockBlast.Core;
 using JellyBlockBlast.Data;
 
 namespace JellyBlockBlast.UI
@@ -55,6 +56,20 @@ namespace JellyBlockBlast.UI
         private SaveManager _cachedSaveManager;
         private int _highestUnlocked = 1;
         private int _currentPage;
+        private bool _subscribedLoc;
+
+        private Text _selectLevelBtnLabel;
+        private Text _endlessBtnLabel;
+        private Text _gravityBtnLabel;
+        private Text _decorBtnLabel;
+        private Text _decorBadgeLabel;
+        private Text _dailyDoneBadgeLabel;
+        private Text _shopBtnLabel;
+        private Text _settingsBtnLabel;
+        private Text _lvlSelectTitleLabel;
+        private Text _closeLvlSelectLabel;
+        private Text _prevPageLabel;
+        private Text _nextPageLabel;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
         public bool IsLevelSelectOpen => levelSelectOverlay != null && levelSelectOverlay.activeSelf;
@@ -227,6 +242,92 @@ namespace JellyBlockBlast.UI
             }
 
             CloseLevelSelect();
+
+            ResolveStaticLabels();
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += HandleLanguageChanged;
+                _subscribedLoc = true;
+            }
+            RefreshStaticLocalizedTexts();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= HandleLanguageChanged;
+                _subscribedLoc = false;
+            }
+        }
+
+        private void HandleLanguageChanged()
+        {
+            RefreshStaticLocalizedTexts();
+            if (_cachedSaveManager != null)
+            {
+                Refresh(_cachedSaveManager);
+            }
+            else
+            {
+                RefreshLevelSelectPage();
+            }
+        }
+
+        private static Text FindButtonDirectLabel(Button btn)
+        {
+            if (btn == null) return null;
+            Transform t = btn.transform.Find("Label") ?? btn.transform.Find("Text") ?? btn.transform.Find("Title");
+            return t != null ? t.GetComponent<Text>() : btn.GetComponentInChildren<Text>(true);
+        }
+
+        private void ResolveStaticLabels()
+        {
+            EnsurePaginationResolved();
+            _selectLevelBtnLabel = FindButtonDirectLabel(selectLevelButton);
+            _endlessBtnLabel = FindButtonDirectLabel(endlessModeButton);
+            _gravityBtnLabel = FindButtonDirectLabel(gravityModeButton);
+            _decorBtnLabel = FindButtonDirectLabel(decorRoomButton);
+            _shopBtnLabel = FindButtonDirectLabel(shopButton);
+            _settingsBtnLabel = FindButtonDirectLabel(settingsButton);
+            _closeLvlSelectLabel = FindButtonDirectLabel(closeLevelSelectButton);
+            _prevPageLabel = FindButtonDirectLabel(prevPageButton);
+            _nextPageLabel = FindButtonDirectLabel(nextPageButton);
+
+            if (decorRoomBadge != null) _decorBadgeLabel = decorRoomBadge.GetComponentInChildren<Text>(true);
+            if (dailyCompletedBadge != null) _dailyDoneBadgeLabel = dailyCompletedBadge.GetComponentInChildren<Text>(true);
+            if (levelSelectCardRect != null)
+            {
+                Transform titleTr = levelSelectCardRect.Find("Title") ?? levelSelectCardRect.Find("HeaderTitle");
+                if (titleTr != null) _lvlSelectTitleLabel = titleTr.GetComponent<Text>();
+            }
+        }
+
+        private static void ApplyBestFitText(Text txt, string value, int minSz = 11, int maxSz = 22)
+        {
+            if (txt == null) return;
+            txt.text = value;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = minSz;
+            txt.resizeTextMaxSize = Mathf.Max(minSz + 2, Mathf.Max(txt.fontSize, maxSz));
+        }
+
+        public void RefreshStaticLocalizedTexts()
+        {
+            ResolveStaticLabels();
+            if (subtitleText != null) subtitleText.text = Loc.Get("menu.subtitle");
+            ApplyBestFitText(_selectLevelBtnLabel, Loc.Get("menu.levels"), 11, 18);
+            ApplyBestFitText(_endlessBtnLabel, Loc.Get("menu.endless"), 12, 22);
+            ApplyBestFitText(_gravityBtnLabel, Loc.Get("menu.gravity"), 12, 22);
+            ApplyBestFitText(_decorBtnLabel, Loc.Get("menu.decor"), 11, 19);
+            ApplyBestFitText(_decorBadgeLabel, Loc.Get("menu.new_badge"), 9, 14);
+            ApplyBestFitText(_dailyDoneBadgeLabel, Loc.Get("menu.daily_done"), 9, 15);
+            ApplyBestFitText(_shopBtnLabel, Loc.Get("menu.shop"), 12, 20);
+            ApplyBestFitText(_settingsBtnLabel, Loc.Get("menu.set"), 10, 17);
+            ApplyBestFitText(_lvlSelectTitleLabel, Loc.Get("lvlselect.title"), 16, 28);
+            ApplyBestFitText(_closeLvlSelectLabel, Loc.Get("lvlselect.close"), 11, 18);
+            ApplyBestFitText(_prevPageLabel, Loc.Get("lvlselect.prev"), 11, 18);
+            ApplyBestFitText(_nextPageLabel, Loc.Get("lvlselect.next"), 11, 18);
         }
 
         private void EnsurePaginationResolved()
@@ -259,6 +360,7 @@ namespace JellyBlockBlast.UI
                 rootPanel.SetActive(true);
             }
             CloseLevelSelect();
+            RefreshStaticLocalizedTexts();
         }
 
         public void Hide()
@@ -338,14 +440,15 @@ namespace JellyBlockBlast.UI
             }
             if (levelModeButtonLabel != null)
             {
-                levelModeButtonLabel.text = $"LEVEL MODE  (LVL {_highestUnlocked})";
+                ApplyBestFitText(levelModeButtonLabel, Loc.Format("menu.level_mode_fmt", _highestUnlocked), 14, 24);
             }
             if (dailyChallengeLabel != null)
             {
                 string today = SaveManager.GetTodayDateKey();
-                dailyChallengeLabel.text = data.dailyStreak > 0
-                    ? $"DAILY CHALLENGE  •  {today}  (STREAK {data.dailyStreak})"
-                    : $"DAILY CHALLENGE  •  {today}";
+                string dailyTxt = data.dailyStreak > 0
+                    ? Loc.Format("menu.daily_streak_fmt", today, data.dailyStreak)
+                    : Loc.Format("menu.daily_fmt", today);
+                ApplyBestFitText(dailyChallengeLabel, dailyTxt, 12, 20);
             }
             if (dailyCompletedBadge != null)
             {
@@ -366,7 +469,7 @@ namespace JellyBlockBlast.UI
 
             if (pageIndicatorText != null)
             {
-                pageIndicatorText.text = $"PAGE {_currentPage + 1} / {totalPages}  •  LVL {startLvl}-{endLvl}";
+                pageIndicatorText.text = Loc.Format("lvlselect.page_fmt", _currentPage + 1, totalPages, startLvl, endLvl);
             }
             if (prevPageButton != null)
             {
@@ -431,7 +534,7 @@ namespace JellyBlockBlast.UI
 
                 if (levelNumberTexts != null && i < levelNumberTexts.Length && levelNumberTexts[i] != null)
                 {
-                    levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : $"LVL {lvlNum}";
+                    levelNumberTexts[i].text = unlocked ? lvlNum.ToString() : Loc.Format("lvlselect.lvl_fmt", lvlNum);
                     levelNumberTexts[i].color = unlocked
                         ? Color.white
                         : (isBoss ? new Color(0.84f, 0.66f, 0.92f, 0.85f) : new Color(0.55f, 0.60f, 0.76f, 0.78f));
@@ -441,7 +544,7 @@ namespace JellyBlockBlast.UI
                 {
                     if (!unlocked)
                     {
-                        levelStarTexts[i].text = isBoss ? "BOSS" : "LOCKED";
+                        levelStarTexts[i].text = isBoss ? Loc.Get("lvlselect.boss") : Loc.Get("lvlselect.locked");
                         levelStarTexts[i].color = isBoss
                             ? new Color(0.95f, 0.62f, 0.34f, 0.82f)
                             : new Color(0.48f, 0.52f, 0.68f, 0.65f);
@@ -453,7 +556,7 @@ namespace JellyBlockBlast.UI
                     }
                     else
                     {
-                        levelStarTexts[i].text = isBoss ? "BOSS" : "☆☆☆";
+                        levelStarTexts[i].text = isBoss ? Loc.Get("lvlselect.boss") : "☆☆☆";
                         levelStarTexts[i].color = isBoss
                             ? new Color(1.0f, 0.74f, 0.32f, 1f)
                             : new Color(0.66f, 0.74f, 0.92f, 0.75f);

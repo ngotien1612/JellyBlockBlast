@@ -1,0 +1,393 @@
+using System;
+using System.Collections.Generic;
+
+namespace JellyBlockBlast.Core
+{
+    /// <summary>
+    /// Lightweight, zero-GC bilingual localization dictionary supporting English ("en") and Vietnamese ("vi").
+    /// Uses standard Unicode glyphs supported cleanly by LegacyRuntime.ttf / Arial across Desktop, Mobile, and WebGL.
+    /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public static class Loc
+    {
+        public const string LangEn = "en";
+        public const string LangVi = "vi";
+
+        private static string _currentLanguage = LangEn;
+        public static string CurrentLanguage => _currentLanguage;
+        public static bool IsVi => _currentLanguage == LangVi;
+
+        public static event Action OnLanguageChanged;
+
+        private static readonly Dictionary<string, string> EnTable = new Dictionary<string, string>(160)
+        {
+            // Main Menu & Level Select
+            ["menu.subtitle"] = "8×8 PUZZLE  •  120 LEVELS  •  SPECIAL COMBOS",
+            ["menu.gold"] = "GOLD",
+            ["menu.stars"] = "STARS",
+            ["menu.set"] = "SET",
+            ["menu.level_mode_fmt"] = "LEVEL MODE  (LVL {0})",
+            ["menu.levels"] = "LEVELS",
+            ["menu.endless"] = "ENDLESS",
+            ["menu.gravity"] = "GRAVITY MODE",
+            ["menu.daily_fmt"] = "DAILY CHALLENGE  •  {0}",
+            ["menu.daily_streak_fmt"] = "DAILY CHALLENGE  •  {0}  (STREAK {1})",
+            ["menu.daily_done"] = "✓ DONE",
+            ["menu.decor"] = "DECOR ROOM",
+            ["menu.new_badge"] = "★ NEW!",
+            ["menu.shop"] = "SHOP  •  SKINS & THEMES",
+            ["lvlselect.title"] = "SELECT LEVEL",
+            ["lvlselect.close"] = "CLOSE",
+            ["lvlselect.prev"] = "< PREV",
+            ["lvlselect.next"] = "NEXT >",
+            ["lvlselect.page_fmt"] = "PAGE {0} / {1}  •  LVL {2}-{3}",
+            ["lvlselect.lvl_fmt"] = "LVL {0}",
+            ["lvlselect.locked"] = "LOCKED",
+            ["lvlselect.boss"] = "BOSS",
+
+            // HUD & Stats
+            ["hud.home"] = "HOME",
+            ["hud.best"] = "BEST",
+            ["hud.goal"] = "GOAL",
+            ["hud.goal3star"] = "3★ GOAL",
+            ["hud.score"] = "SCORE",
+            ["hud.gold"] = "GOLD",
+            ["hud.shop"] = "SHOP",
+            ["hud.new"] = "NEW",
+            ["hud.set"] = "SET",
+            ["hud.hold"] = "HOLD",
+            ["hud.drop_here"] = "DROP\nHERE",
+            ["hud.fever"] = "FEVER",
+            ["hud.fever_pct_fmt"] = "FEVER {0}%",
+            ["hud.fever_active_fmt"] = "FEVER x3! ({0} LEFT)",
+            ["hud.combo_idle"] = "COMBO x0",
+            ["hud.combo_ready"] = "STREAK READY",
+            ["hud.combo_fmt"] = "COMBO x{0}",
+            ["hud.gravity_banner"] = "GRAVITY MODE  |  BLOCKS FALL & CASCADE!",
+            ["hud.daily_banner_fmt"] = "DAILY {0}  |  SCORE {1} / {2}",
+
+            // Level Objective HUD
+            ["obj.lvl_fmt"] = "LVL {0}",
+            ["obj.score_fmt"] = "SCORE {0}/{1}",
+            ["obj.gems_fmt"] = "GEMS {0}/{1}",
+            ["obj.ice_fmt"] = "ICE {0} LEFT",
+            ["obj.boss_hp_fmt"] = "BOSS HP: {0}",
+            ["obj.boss_ko"] = "BOSS KO!",
+
+            // Boosters & Targeting UX
+            ["booster.rotate"] = "ROTATE 90°",
+            ["booster.refresh"] = "REFRESH",
+            ["booster.laser"] = "LASER +",
+            ["booster.free_fmt"] = "FREE x{0}",
+            ["booster.cancel"] = "CANCEL",
+            ["booster.target_rotate"] = "TAP A GLOWING PIECE TO ROTATE 90°",
+            ["booster.target_rotate_tip"] = "TIP: TAP ANY GLOWING PIECE BELOW TO ROTATE 90°!",
+            ["booster.target_laser"] = "TAP ANY BOARD CELL TO FIRE CROSS LASER (+)",
+            ["booster.target_laser_tip"] = "TIP: TAP 1 CELL TO CLEAR ITS ENTIRE ROW + COLUMN (+)",
+            ["booster.tip_refresh"] = "TIP: NEW SOLVABLE PIECES SPAWNED!",
+            ["booster.need_gold_fmt"] = "NEED {0} GOLD!",
+            ["booster.symmetric"] = "ALREADY SYMMETRIC!",
+            ["booster.empty_cross"] = "ROW & COLUMN EMPTY!",
+            ["booster.rotated_popup"] = "ROTATED 90°!",
+            ["booster.refreshed_popup"] = "TRAY REFRESHED!",
+            ["booster.laser_popup"] = "CROSS LASER +!",
+
+            // Gameplay Feedback Popups
+            ["fx.fever_splash"] = "FEVER SPLASH!",
+            ["fx.fever_mode"] = "FEVER MODE x3!",
+            ["fx.jelly_burst"] = "JELLY BURST!",
+            ["fx.bomb_defused"] = "BOMB DEFUSED!",
+            ["fx.boss_defeated"] = "BOSS DEFEATED!",
+            ["fx.boss_bonk"] = "BONK! -1 HP",
+            ["fx.frost"] = "FROST!",
+            ["fx.bomb_exploded"] = "COUNTDOWN BOMB EXPLODED!",
+            ["fx.no_moves"] = "NO MOVES LEFT",
+
+            // Interactive 3-Step Tutorial
+            ["tut.step_fmt"] = "STEP {0}/3",
+            ["tut.skip"] = "SKIP",
+            ["tut.next"] = "NEXT",
+            ["tut.got_it"] = "GOT IT!",
+            ["tut.hold_ptr"] = "HOLD",
+            ["tut.step1"] = "DRAG A PIECE ONTO THE BOARD TO CLEAR LINES",
+            ["tut.step2"] = "DROP A PIECE INTO HOLD TO SAVE OR SWAP IT",
+            ["tut.step3"] = "USE BOOSTERS ANYTIME & CHAIN CLEARS FOR FEVER x3!",
+
+            // Settings Modal
+            ["settings.title"] = "SETTINGS",
+            ["settings.close"] = "CLOSE",
+            ["settings.sfx"] = "SOUND EFFECTS (SFX)",
+            ["settings.music"] = "COZY LO-FI MUSIC",
+            ["settings.shake"] = "SCREEN SHAKE / HAPTICS",
+            ["settings.autohint"] = "AUTO-HINT (6S IDLE)",
+            ["settings.language"] = "LANGUAGE",
+            ["settings.lang_value"] = "ENGLISH",
+            ["settings.on"] = "ON",
+            ["settings.off"] = "OFF",
+            ["settings.replay_tut"] = "REPLAY TUTORIAL",
+            ["settings.reset"] = "RESET PROGRESS",
+            ["settings.reset_confirm"] = "TAP AGAIN TO CONFIRM RESET",
+
+            // Shop Modal
+            ["shop.title"] = "GOLD SHOP",
+            ["shop.gold_fmt"] = "{0} GOLD",
+            ["shop.close"] = "CLOSE",
+            ["shop.tab_skins"] = "BLOCK SKINS",
+            ["shop.tab_themes"] = "BOARD THEMES",
+            ["shop.equipped"] = "EQUIPPED",
+            ["shop.equip"] = "EQUIP",
+            ["shop.buy_fmt"] = "BUY {0} G",
+            ["shop.room_bonus"] = "ROOM BONUS",
+            ["shop.equipped_msg_fmt"] = "EQUIPPED {0}!",
+
+            // Room Decor Modal
+            ["room.title"] = "DECOR ROOM",
+            ["room.stars_fmt"] = "★ {0} STARS",
+            ["room.close"] = "CLOSE",
+            ["room.placed"] = "PLACED ✓",
+            ["room.unlock_fmt"] = "UNLOCK  ★ {0}",
+            ["room.cost_fmt"] = "★ {0} STARS",
+            ["room.need_stars_fmt"] = "NEED {0} STARS! PLAY LEVELS TO EARN MORE.",
+            ["room.placed_msg_fmt"] = "PLACED {0}!",
+            ["room.complete_msg_fmt"] = "ROOM COMPLETE! +{0} GOLD & {1} UNLOCKED!",
+            ["room.progress_done_fmt"] = "{0} COMPLETE!  •  +{1}G & {2} UNLOCKED",
+            ["room.progress_fmt"] = "PROGRESS {0}/6  •  COMPLETE FOR +{1}G + {2}",
+
+            // Game Over & Level Result Modals
+            ["gameover.title"] = "OUT OF MOVES",
+            ["gameover.score"] = "FINAL SCORE",
+            ["gameover.best"] = "BEST",
+            ["gameover.gold"] = "GOLD EARNED",
+            ["gameover.new_best"] = "NEW BEST!",
+            ["gameover.play_again"] = "PLAY AGAIN",
+            ["result.home"] = "HOME",
+            ["result.win_fmt"] = "LEVEL {0} CLEAR!",
+            ["result.new_stars_fmt"] = "+{0} NEW STAR(S)!",
+            ["result.well_played"] = "WELL PLAYED!",
+            ["result.gold_fmt"] = "+{0} GOLD",
+            ["result.next_level"] = "NEXT LEVEL",
+            ["result.replay_lvl_fmt"] = "REPLAY LVL {0}",
+            ["result.fail_fmt"] = "LEVEL {0} FAILED",
+            ["result.try_again"] = "TRY AGAIN",
+            ["result.retry_level"] = "RETRY LEVEL",
+            ["result.daily_win"] = "DAILY COMPLETE!",
+            ["result.daily_streak_fmt"] = "{0}  •  STREAK: {1} DAY(S)",
+            ["result.daily_replay_sub_fmt"] = "{0}  •  REPLAY HIGH SCORE!",
+            ["result.daily_claimed"] = "DAILY REWARD CLAIMED",
+            ["result.daily_title"] = "DAILY CHALLENGE",
+            ["result.daily_goal_fmt"] = "{0}  •  GOAL: {1}",
+            ["result.try_same_seed"] = "TRY SAME SEED",
+            ["result.retry_daily"] = "RETRY DAILY"
+        };
+
+        private static readonly Dictionary<string, string> ViTable = new Dictionary<string, string>(160)
+        {
+            // Main Menu & Level Select
+            ["menu.subtitle"] = "GIẢI ĐỐ 8×8  •  120 MÀN  •  COMBO ĐẶC BIỆT",
+            ["menu.gold"] = "VÀNG",
+            ["menu.stars"] = "SAO",
+            ["menu.set"] = "CÀI ĐẶT",
+            ["menu.level_mode_fmt"] = "CHƠI MÀN  (MÀN {0})",
+            ["menu.levels"] = "CHỌN MÀN",
+            ["menu.endless"] = "VÔ TẬN",
+            ["menu.gravity"] = "TRỌNG LỰC",
+            ["menu.daily_fmt"] = "THỬ THÁCH NGÀY  •  {0}",
+            ["menu.daily_streak_fmt"] = "THỬ THÁCH NGÀY  •  {0}  (CHUỖI {1})",
+            ["menu.daily_done"] = "✓ XONG",
+            ["menu.decor"] = "TRANG TRÍ",
+            ["menu.new_badge"] = "★ MỚI!",
+            ["menu.shop"] = "CỬA HÀNG  •  GIAO DIỆN",
+            ["lvlselect.title"] = "CHỌN MÀN CHƠI",
+            ["lvlselect.close"] = "ĐÓNG",
+            ["lvlselect.prev"] = "< TRƯỚC",
+            ["lvlselect.next"] = "SAU >",
+            ["lvlselect.page_fmt"] = "TRANG {0} / {1}  •  MÀN {2}-{3}",
+            ["lvlselect.lvl_fmt"] = "MÀN {0}",
+            ["lvlselect.locked"] = "KHÓA",
+            ["lvlselect.boss"] = "TRÙM",
+
+            // HUD & Stats
+            ["hud.home"] = "MENU",
+            ["hud.best"] = "KỶ LỤC",
+            ["hud.goal"] = "MỤC TIÊU",
+            ["hud.goal3star"] = "MỤC TIÊU 3★",
+            ["hud.score"] = "ĐIỂM",
+            ["hud.gold"] = "VÀNG",
+            ["hud.shop"] = "SHOP",
+            ["hud.new"] = "VÁN MỚI",
+            ["hud.set"] = "CÀI ĐẶT",
+            ["hud.hold"] = "CẤT KHỐI",
+            ["hud.drop_here"] = "THẢ VÀO\nĐÂY",
+            ["hud.fever"] = "SỐT KẸO",
+            ["hud.fever_pct_fmt"] = "SỐT KẸO {0}%",
+            ["hud.fever_active_fmt"] = "SỐT KẸO x3! (CÒN {0})",
+            ["hud.combo_idle"] = "COMBO x0",
+            ["hud.combo_ready"] = "SẴN SÀNG",
+            ["hud.combo_fmt"] = "COMBO x{0}",
+            ["hud.gravity_banner"] = "CHẾ ĐỘ TRỌNG LỰC  |  KHỐI RƠI LIÊN HOÀN!",
+            ["hud.daily_banner_fmt"] = "HẰNG NGÀY {0}  |  ĐIỂM {1} / {2}",
+
+            // Level Objective HUD
+            ["obj.lvl_fmt"] = "MÀN {0}",
+            ["obj.score_fmt"] = "ĐIỂM {0}/{1}",
+            ["obj.gems_fmt"] = "NGỌC {0}/{1}",
+            ["obj.ice_fmt"] = "CÒN {0} BĂNG",
+            ["obj.boss_hp_fmt"] = "MÁU TRÙM: {0}",
+            ["obj.boss_ko"] = "HẠ TRÙM!",
+
+            // Boosters & Targeting UX
+            ["booster.rotate"] = "XOAY 90°",
+            ["booster.refresh"] = "ĐỔI KHỐI",
+            ["booster.laser"] = "LASER +",
+            ["booster.free_fmt"] = "MIỄN PHÍ x{0}",
+            ["booster.cancel"] = "HỦY",
+            ["booster.target_rotate"] = "CHẠM KHỐI ĐANG SÁNG ĐỂ XOAY 90°",
+            ["booster.target_rotate_tip"] = "MẸO: CHẠM KHỐI ĐANG LẮC BÊN DƯỚI ĐỂ XOAY 90°!",
+            ["booster.target_laser"] = "CHẠM Ô TRÊN BÀN ĐỂ BẮN TIA LASER CHỮ THẬP (+)",
+            ["booster.target_laser_tip"] = "MẸO: CHẠM 1 Ô ĐỂ QUÉT CẢ HÀNG NGANG + CỘT DỌC (+)",
+            ["booster.tip_refresh"] = "MẸO: ĐÃ ĐỔI 3 KHỐI MỚI DỄ ĐẶT HƠN!",
+            ["booster.need_gold_fmt"] = "CẦN {0} VÀNG!",
+            ["booster.symmetric"] = "KHỐI ĐỐI XỨNG RỒI!",
+            ["booster.empty_cross"] = "HÀNG & CỘT ĐANG TRỐNG!",
+            ["booster.rotated_popup"] = "ĐÃ XOAY 90°!",
+            ["booster.refreshed_popup"] = "ĐÃ ĐỔI KHỐI!",
+            ["booster.laser_popup"] = "TIA LASER +!",
+
+            // Gameplay Feedback Popups
+            ["fx.fever_splash"] = "NỔ SỐT KẸO!",
+            ["fx.fever_mode"] = "SỐT KẸO x3!",
+            ["fx.jelly_burst"] = "NỔ CỤM THẠCH!",
+            ["fx.bomb_defused"] = "GỠ BOM!",
+            ["fx.boss_defeated"] = "HẠ GỤC TRÙM!",
+            ["fx.boss_bonk"] = "BỐP! -1 MÁU",
+            ["fx.frost"] = "ĐÓNG BĂNG!",
+            ["fx.bomb_exploded"] = "BOM HẸN GIỜ ĐÃ NỔ!",
+            ["fx.no_moves"] = "HẾT NƯỚC ĐI",
+
+            // Interactive 3-Step Tutorial
+            ["tut.step_fmt"] = "BƯỚC {0}/3",
+            ["tut.skip"] = "BỎ QUA",
+            ["tut.next"] = "TIẾP",
+            ["tut.got_it"] = "HIỂU RỒI!",
+            ["tut.hold_ptr"] = "CẤT",
+            ["tut.step1"] = "KÉO KHỐI VÀO BÀN CỜ ĐỂ XẾP ĐẦY HÀNG / CỘT",
+            ["tut.step2"] = "THẢ KHỐI VÀO Ô CẤT ĐỂ GIỮ HOẶC ĐỔI KHỐI",
+            ["tut.step3"] = "DÙNG TRỢ GIÚP KHI CẦN & ĂN LIÊN TIẾP ĐỂ BẬT SỐT KẸO x3!",
+
+            // Settings Modal
+            ["settings.title"] = "CÀI ĐẶT",
+            ["settings.close"] = "ĐÓNG",
+            ["settings.sfx"] = "HIỆU ỨNG ÂM THANH",
+            ["settings.music"] = "NHẠC NỀN LO-FI",
+            ["settings.shake"] = "RUNG MÀN HÌNH",
+            ["settings.autohint"] = "GỢI Ý TỰ ĐỘNG (6 GIÂY)",
+            ["settings.language"] = "NGÔN NGỮ",
+            ["settings.lang_value"] = "TIẾNG VIỆT",
+            ["settings.on"] = "BẬT",
+            ["settings.off"] = "TẮT",
+            ["settings.replay_tut"] = "XEM LẠI HƯỚNG DẪN",
+            ["settings.reset"] = "XÓA TIẾN TRÌNH",
+            ["settings.reset_confirm"] = "CHẠM LẦN NỮA ĐỂ XÁC NHẬN XÓA",
+
+            // Shop Modal
+            ["shop.title"] = "CỬA HÀNG",
+            ["shop.gold_fmt"] = "{0} VÀNG",
+            ["shop.close"] = "ĐÓNG",
+            ["shop.tab_skins"] = "SKIN KHỐI",
+            ["shop.tab_themes"] = "NỀN BÀN CỜ",
+            ["shop.equipped"] = "ĐANG DÙNG",
+            ["shop.equip"] = "TRANG BỊ",
+            ["shop.buy_fmt"] = "MUA {0} G",
+            ["shop.room_bonus"] = "THƯỞNG PHÒNG",
+            ["shop.equipped_msg_fmt"] = "ĐÃ CHỌN {0}!",
+
+            // Room Decor Modal
+            ["room.title"] = "TRANG TRÍ PHÒNG",
+            ["room.stars_fmt"] = "★ {0} SAO",
+            ["room.close"] = "ĐÓNG",
+            ["room.placed"] = "ĐÃ ĐẶT ✓",
+            ["room.unlock_fmt"] = "MỞ KHÓA  ★ {0}",
+            ["room.cost_fmt"] = "★ {0} SAO",
+            ["room.need_stars_fmt"] = "CẦN {0} SAO! HÃY CHƠI MÀN ĐỂ NHẬN THÊM.",
+            ["room.placed_msg_fmt"] = "ĐÃ ĐẶT {0}!",
+            ["room.complete_msg_fmt"] = "HOÀN THÀNH PHÒNG! +{0} VÀNG & MỞ KHÓA {1}!",
+            ["room.progress_done_fmt"] = "HOÀN THÀNH {0}!  •  +{1}G & MỞ {2}",
+            ["room.progress_fmt"] = "TIẾN ĐỘ {0}/6  •  ĐỦ BỘ NHẬN +{1}G + {2}",
+
+            // Game Over & Level Result Modals
+            ["gameover.title"] = "HẾT NƯỚC ĐI",
+            ["gameover.score"] = "TỔNG ĐIỂM",
+            ["gameover.best"] = "KỶ LỤC",
+            ["gameover.gold"] = "VÀNG NHẬN",
+            ["gameover.new_best"] = "KỶ LỤC MỚI!",
+            ["gameover.play_again"] = "CHƠI LẠI",
+            ["result.home"] = "MENU",
+            ["result.win_fmt"] = "THẮNG MÀN {0}!",
+            ["result.new_stars_fmt"] = "+{0} SAO MỚI!",
+            ["result.well_played"] = "XUẤT SẮC!",
+            ["result.gold_fmt"] = "+{0} VÀNG",
+            ["result.next_level"] = "MÀN TIẾP",
+            ["result.replay_lvl_fmt"] = "CHƠI LẠI MÀN {0}",
+            ["result.fail_fmt"] = "THUA MÀN {0}",
+            ["result.try_again"] = "THỬ LẠI NHÉ",
+            ["result.retry_level"] = "CHƠI LẠI MÀN",
+            ["result.daily_win"] = "HOÀN THÀNH NGÀY!",
+            ["result.daily_streak_fmt"] = "{0}  •  CHUỖI: {1} NGÀY",
+            ["result.daily_replay_sub_fmt"] = "{0}  •  PHÁ KỶ LỤC NGÀY!",
+            ["result.daily_claimed"] = "ĐÃ NHẬN THƯỞNG HÔM NAY",
+            ["result.daily_title"] = "THỬ THÁCH NGÀY",
+            ["result.daily_goal_fmt"] = "{0}  •  MỤC TIÊU: {1}",
+            ["result.try_same_seed"] = "THỬ LẠI CÙNG ĐỀ",
+            ["result.retry_daily"] = "CHƠI LẠI"
+        };
+
+        public static void SetLanguage(string languageCode, bool notify = true)
+        {
+            string normalized = (!string.IsNullOrEmpty(languageCode) &&
+                                 languageCode.StartsWith(LangVi, StringComparison.OrdinalIgnoreCase))
+                ? LangVi
+                : LangEn;
+
+            bool changed = _currentLanguage != normalized;
+            _currentLanguage = normalized;
+            if (changed && notify)
+            {
+                OnLanguageChanged?.Invoke();
+            }
+        }
+
+        public static void ToggleLanguage()
+        {
+            SetLanguage(_currentLanguage == LangVi ? LangEn : LangVi, notify: true);
+        }
+
+        public static string Get(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return string.Empty;
+            Dictionary<string, string> active = _currentLanguage == LangVi ? ViTable : EnTable;
+            if (active.TryGetValue(key, out string val)) return val;
+            if (EnTable.TryGetValue(key, out string fallback)) return fallback;
+            return key;
+        }
+
+        public static string Format(string key, object arg0)
+        {
+            return string.Format(Get(key), arg0);
+        }
+
+        public static string Format(string key, object arg0, object arg1)
+        {
+            return string.Format(Get(key), arg0, arg1);
+        }
+
+        public static string Format(string key, object arg0, object arg1, object arg2)
+        {
+            return string.Format(Get(key), arg0, arg1, arg2);
+        }
+
+        public static string Format(string key, object arg0, object arg1, object arg2, object arg3)
+        {
+            return string.Format(Get(key), arg0, arg1, arg2, arg3);
+        }
+    }
+}

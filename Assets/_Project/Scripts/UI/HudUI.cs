@@ -28,12 +28,15 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Text objectiveBannerText;
         [SerializeField] private Button rotateButton;
         [SerializeField] private Image rotateButtonBg;
+        [SerializeField] private Image rotateIconImage;
         [SerializeField] private Text rotateCostText;
         [SerializeField] private Button refreshButton;
         [SerializeField] private Image refreshButtonBg;
+        [SerializeField] private Image refreshIconImage;
         [SerializeField] private Text refreshCostText;
         [SerializeField] private Button hammerButton;
         [SerializeField] private Image hammerButtonBg;
+        [SerializeField] private Image hammerIconImage;
         [SerializeField] private Text hammerCostText;
         [SerializeField] private GameObject targetingBannerObj;
         [SerializeField] private Text targetingBannerText;
@@ -65,6 +68,33 @@ namespace JellyBlockBlast.UI
 
         private Texture2D _shockwaveRingTexture;
         private Sprite _shockwaveRingSprite;
+        private Texture2D _rotateIconTexture;
+        private Sprite _rotateIconSprite;
+        private Texture2D _refreshIconTexture;
+        private Sprite _refreshIconSprite;
+        private Texture2D _laserIconTexture;
+        private Sprite _laserIconSprite;
+
+        private Text _scoreCaptionText;
+        private Text _goldCaptionText;
+        private Text _homeBtnLabel;
+        private Text _shopBtnLabel;
+        private Text _restartBtnLabel;
+        private Text _settingsBtnLabel;
+        private Text _rotateTitleText;
+        private Text _refreshTitleText;
+        private Text _hammerTitleText;
+        private Text _cancelTargetingLabel;
+
+        private float _lastFeverNormalized;
+        private int _lastFeverMovesRemaining;
+        private int _lastCombo;
+        private int _lastGraceMoves;
+        private BoosterTargetingMode _lastTargetingMode = BoosterTargetingMode.None;
+        private bool _lastTargetingFirstTip;
+        private BoosterManager _cachedBoosterManager;
+        private int _cachedPlayerGold;
+        private bool _subscribedLoc;
 
         public RectTransform FeverBarRect => feverBarFillRect != null && feverBarFillRect.parent != null
             ? feverBarFillRect.parent.parent as RectTransform
@@ -160,6 +190,13 @@ namespace JellyBlockBlast.UI
             bestLabelText = labelText;
         }
 
+        public void SetBoosterIconReferences(Image rotIcon, Image refIcon, Image laserIcon)
+        {
+            rotateIconImage = rotIcon;
+            refreshIconImage = refIcon;
+            hammerIconImage = laserIcon;
+        }
+
         public void SetFeverReferences(RectTransform fillRect, Image fillImg, Text statusTxt, Image boardGlow)
         {
             feverBarFillRect = fillRect;
@@ -236,11 +273,14 @@ namespace JellyBlockBlast.UI
                     initialCapacity: 18);
 
                 BuildProceduralShockwaveRingSprite();
+                BuildProceduralBoosterIcons();
 
                 _isInitialized = true;
             }
 
             EnsureBestLabelResolved();
+            ResolveStaticHudLabels();
+            EnsureBoosterIconsAndOpaqueBanner();
             ApplyStatValuePadding(bestValueText);
             ApplyStatValuePadding(scoreValueText);
             ApplyStatValuePadding(goldValueText);
@@ -250,10 +290,183 @@ namespace JellyBlockBlast.UI
             }
             EnsureFeverUiBuilt();
 
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += RefreshLocalizedTexts;
+                _subscribedLoc = true;
+            }
+            RefreshLocalizedTexts();
+
             SetComboState(0, 0);
             SetFeverState(0f, false, 0);
-            SetTargetingMode(BoosterTargetingMode.None);
+            SetTargetingMode(BoosterTargetingMode.None, false);
             SetLevelObjectiveText(string.Empty);
+        }
+
+        private void ResolveStaticHudLabels()
+        {
+            if (_scoreCaptionText == null && scoreValueText != null && scoreValueText.transform.parent != null)
+                _scoreCaptionText = scoreValueText.transform.parent.Find("Caption")?.GetComponent<Text>();
+            if (_goldCaptionText == null && goldValueText != null && goldValueText.transform.parent != null)
+                _goldCaptionText = goldValueText.transform.parent.Find("Caption")?.GetComponent<Text>();
+
+            if (_homeBtnLabel == null && homeButton != null)
+                _homeBtnLabel = FindDirectButtonLabel(homeButton.transform);
+            if (_shopBtnLabel == null && shopButton != null)
+                _shopBtnLabel = FindDirectButtonLabel(shopButton.transform);
+            if (_restartBtnLabel == null && restartButton != null)
+                _restartBtnLabel = FindDirectButtonLabel(restartButton.transform);
+            if (_settingsBtnLabel == null && settingsButton != null)
+                _settingsBtnLabel = FindDirectButtonLabel(settingsButton.transform);
+
+            if (_rotateTitleText == null && rotateButton != null)
+                _rotateTitleText = rotateButton.transform.Find("Title")?.GetComponent<Text>();
+            if (_refreshTitleText == null && refreshButton != null)
+                _refreshTitleText = refreshButton.transform.Find("Title")?.GetComponent<Text>();
+            if (_hammerTitleText == null && hammerButton != null)
+                _hammerTitleText = hammerButton.transform.Find("Title")?.GetComponent<Text>();
+            if (_cancelTargetingLabel == null && cancelTargetingButton != null)
+                _cancelTargetingLabel = FindDirectButtonLabel(cancelTargetingButton.transform);
+        }
+
+        private static Text FindDirectButtonLabel(Transform btnTransform)
+        {
+            if (btnTransform == null) return null;
+            Transform lbl = btnTransform.Find("Label") ?? btnTransform.Find("Text") ?? btnTransform.Find("Title");
+            return lbl != null ? lbl.GetComponent<Text>() : btnTransform.GetComponentInChildren<Text>(true);
+        }
+
+        private void EnsureBoosterIconsAndOpaqueBanner()
+        {
+            BuildProceduralBoosterIcons();
+
+            rotateIconImage = EnsureSingleBoosterButtonIcon(rotateButton, rotateIconImage, _rotateIconSprite, _rotateTitleText, rotateCostText);
+            refreshIconImage = EnsureSingleBoosterButtonIcon(refreshButton, refreshIconImage, _refreshIconSprite, _refreshTitleText, refreshCostText);
+            hammerIconImage = EnsureSingleBoosterButtonIcon(hammerButton, hammerIconImage, _laserIconSprite, _hammerTitleText, hammerCostText);
+
+            // Make TargetingBanner 100% opaque (alpha = 1.0f, solid fill + crisp cyan border) so buttons underneath never bleed through
+            if (targetingBannerObj != null)
+            {
+                Image bannerImg = targetingBannerObj.GetComponent<Image>();
+                if (bannerImg != null)
+                {
+                    bannerImg.sprite = null;
+                    bannerImg.type = Image.Type.Simple;
+                    bannerImg.color = new Color(0.06f, 0.13f, 0.27f, 1.00f);
+                }
+
+                Outline bannerOutline = targetingBannerObj.GetComponent<Outline>();
+                if (bannerOutline == null)
+                {
+                    bannerOutline = targetingBannerObj.AddComponent<Outline>();
+                }
+                bannerOutline.effectColor = new Color(0.24f, 0.86f, 1.00f, 0.95f);
+                bannerOutline.effectDistance = new Vector2(2f, -2f);
+            }
+
+            if (targetingBannerText != null)
+            {
+                targetingBannerText.resizeTextForBestFit = true;
+                targetingBannerText.resizeTextMinSize = 11;
+                targetingBannerText.resizeTextMaxSize = 19;
+            }
+        }
+
+        private static Image EnsureSingleBoosterButtonIcon(Button btn, Image iconField, Sprite sprite, Text titleTxt, Text costTxt)
+        {
+            if (btn == null) return iconField;
+
+            if (iconField == null)
+            {
+                Transform existing = btn.transform.Find("Icon");
+                if (existing != null)
+                {
+                    iconField = existing.GetComponent<Image>();
+                }
+                else
+                {
+                    var go = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                    go.transform.SetParent(btn.transform, false);
+                    go.transform.SetAsFirstSibling();
+                    iconField = go.GetComponent<Image>();
+                }
+            }
+
+            if (iconField != null)
+            {
+                RectTransform irt = iconField.rectTransform;
+                irt.anchorMin = new Vector2(0.05f, 0.14f);
+                irt.anchorMax = new Vector2(0.26f, 0.86f);
+                irt.offsetMin = Vector2.zero;
+                irt.offsetMax = Vector2.zero;
+                iconField.sprite = sprite;
+                iconField.color = Color.white;
+                iconField.preserveAspect = true;
+                iconField.raycastTarget = false;
+            }
+
+            if (titleTxt != null)
+            {
+                RectTransform trt = titleTxt.rectTransform;
+                trt.anchorMin = new Vector2(0.28f, 0.48f);
+                trt.anchorMax = new Vector2(0.96f, 0.92f);
+                trt.offsetMin = Vector2.zero;
+                trt.offsetMax = Vector2.zero;
+                titleTxt.alignment = TextAnchor.MiddleLeft;
+                titleTxt.resizeTextForBestFit = true;
+                titleTxt.resizeTextMinSize = 11;
+                titleTxt.resizeTextMaxSize = 18;
+            }
+
+            if (costTxt != null)
+            {
+                RectTransform crt = costTxt.rectTransform;
+                crt.anchorMin = new Vector2(0.28f, 0.08f);
+                crt.anchorMax = new Vector2(0.96f, 0.48f);
+                crt.offsetMin = Vector2.zero;
+                crt.offsetMax = Vector2.zero;
+                costTxt.alignment = TextAnchor.MiddleLeft;
+                costTxt.resizeTextForBestFit = true;
+                costTxt.resizeTextMinSize = 10;
+                costTxt.resizeTextMaxSize = 16;
+            }
+
+            return iconField;
+        }
+
+        public void RefreshLocalizedTexts()
+        {
+            ResolveStaticHudLabels();
+
+            if (_homeBtnLabel != null) SetBestFitText(_homeBtnLabel, Loc.Get("hud.home"), 10, 18);
+            if (_shopBtnLabel != null) SetBestFitText(_shopBtnLabel, Loc.Get("hud.shop"), 10, 18);
+            if (_restartBtnLabel != null) SetBestFitText(_restartBtnLabel, Loc.Get("hud.new"), 10, 18);
+            if (_settingsBtnLabel != null) SetBestFitText(_settingsBtnLabel, Loc.Get("hud.set"), 10, 18);
+
+            if (_scoreCaptionText != null) _scoreCaptionText.text = Loc.Get("hud.score");
+            if (_goldCaptionText != null) _goldCaptionText.text = Loc.Get("hud.gold");
+
+            if (_rotateTitleText != null) _rotateTitleText.text = Loc.Get("booster.rotate");
+            if (_refreshTitleText != null) _refreshTitleText.text = Loc.Get("booster.refresh");
+            if (_hammerTitleText != null) _hammerTitleText.text = Loc.Get("booster.laser");
+            if (_cancelTargetingLabel != null) SetBestFitText(_cancelTargetingLabel, Loc.Get("booster.cancel"), 11, 18);
+
+            SetFeverState(_lastFeverNormalized, _isFeverActive, _lastFeverMovesRemaining);
+            SetComboState(_lastCombo, _lastGraceMoves);
+            SetTargetingMode(_lastTargetingMode, _lastTargetingFirstTip);
+            if (_cachedBoosterManager != null)
+            {
+                RefreshBoosterButtons(_cachedBoosterManager, _cachedPlayerGold);
+            }
+        }
+
+        private static void SetBestFitText(Text txt, string val, int minSz, int maxSz)
+        {
+            if (txt == null) return;
+            txt.text = val;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = minSz;
+            txt.resizeTextMaxSize = maxSz;
         }
 
         private void EnsureBestLabelResolved()
@@ -389,6 +602,8 @@ namespace JellyBlockBlast.UI
         {
             _isFeverActive = isActive;
             float clamped = Mathf.Clamp01(normalized01);
+            _lastFeverNormalized = clamped;
+            _lastFeverMovesRemaining = movesRemaining;
 
             if (feverBarFillRect != null)
             {
@@ -417,13 +632,13 @@ namespace JellyBlockBlast.UI
             {
                 if (isActive)
                 {
-                    feverStatusText.text = $"FEVER x3! ({movesRemaining} LEFT)";
+                    feverStatusText.text = Loc.Format("hud.fever_active_fmt", movesRemaining);
                     feverStatusText.color = new Color(1.0f, 0.96f, 0.72f, 1f);
                 }
                 else
                 {
                     int pct = Mathf.RoundToInt(clamped * 100f);
-                    feverStatusText.text = pct > 0 ? $"FEVER {pct}%" : "FEVER";
+                    feverStatusText.text = pct > 0 ? Loc.Format("hud.fever_pct_fmt", pct) : Loc.Get("hud.fever");
                     feverStatusText.color = new Color(0.90f, 0.96f, 1.0f, 0.95f);
                 }
             }
@@ -478,7 +693,7 @@ namespace JellyBlockBlast.UI
 
         public void SetBestScore(int best)
         {
-            SetStatCard("BEST", best, Color.white);
+            SetStatCard(Loc.Get("hud.best"), best, Color.white);
         }
 
         public void SetGold(int gold, bool animate)
@@ -514,8 +729,13 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
+            _cachedBoosterManager = boosters;
+            _cachedPlayerGold = playerGold;
+
             UpdateBoosterVisual(
                 rotateButtonBg,
+                rotateIconImage,
+                _rotateTitleText,
                 rotateCostText,
                 boosters.FreeRotatesLeft,
                 BoosterManager.RotateGoldCost,
@@ -524,6 +744,8 @@ namespace JellyBlockBlast.UI
 
             UpdateBoosterVisual(
                 refreshButtonBg,
+                refreshIconImage,
+                _refreshTitleText,
                 refreshCostText,
                 boosters.FreeRefreshesLeft,
                 BoosterManager.RefreshGoldCost,
@@ -532,6 +754,8 @@ namespace JellyBlockBlast.UI
 
             UpdateBoosterVisual(
                 hammerButtonBg,
+                hammerIconImage,
+                _hammerTitleText,
                 hammerCostText,
                 boosters.FreeHammersLeft,
                 BoosterManager.HammerGoldCost,
@@ -539,7 +763,15 @@ namespace JellyBlockBlast.UI
                 boosters.ActiveMode == BoosterTargetingMode.Hammer);
         }
 
-        private static void UpdateBoosterVisual(Image bg, Text costText, int freeLeft, int goldCost, int playerGold, bool isSelected)
+        private static void UpdateBoosterVisual(
+            Image bg,
+            Image iconImg,
+            Text titleText,
+            Text costText,
+            int freeLeft,
+            int goldCost,
+            int playerGold,
+            bool isSelected)
         {
             bool affordable = freeLeft > 0 || playerGold >= goldCost;
 
@@ -559,11 +791,25 @@ namespace JellyBlockBlast.UI
                 }
             }
 
+            if (iconImg != null)
+            {
+                iconImg.color = isSelected
+                    ? new Color(0.05f, 0.14f, 0.24f, 1f)
+                    : (affordable ? Color.white : new Color(0.55f, 0.60f, 0.75f, 0.68f));
+            }
+
+            if (titleText != null)
+            {
+                titleText.color = isSelected
+                    ? new Color(0.04f, 0.10f, 0.20f, 1f)
+                    : (affordable ? Color.white : new Color(0.68f, 0.72f, 0.84f, 0.75f));
+            }
+
             if (costText != null)
             {
                 if (freeLeft > 0)
                 {
-                    costText.text = $"FREE x{freeLeft}";
+                    costText.text = Loc.Format("booster.free_fmt", freeLeft);
                     costText.color = isSelected ? new Color(0.05f, 0.12f, 0.20f, 1f) : new Color(0.42f, 0.95f, 0.64f, 1f);
                 }
                 else
@@ -576,8 +822,11 @@ namespace JellyBlockBlast.UI
             }
         }
 
-        public void SetTargetingMode(BoosterTargetingMode mode)
+        public void SetTargetingMode(BoosterTargetingMode mode, bool showFirstTimeTip = false)
         {
+            _lastTargetingMode = mode;
+            _lastTargetingFirstTip = showFirstTimeTip;
+
             if (targetingBannerObj == null)
             {
                 return;
@@ -590,13 +839,21 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            targetingBannerText.text = mode == BoosterTargetingMode.Rotate
-                ? "TAP ANY PIECE TO ROTATE 90°"
-                : "TAP BOARD CELL TO SMASH 3×3";
+            if (mode == BoosterTargetingMode.Rotate)
+            {
+                targetingBannerText.text = Loc.Get(showFirstTimeTip ? "booster.target_rotate_tip" : "booster.target_rotate");
+            }
+            else
+            {
+                targetingBannerText.text = Loc.Get(showFirstTimeTip ? "booster.target_laser_tip" : "booster.target_laser");
+            }
         }
 
         public void SetComboState(int combo, int graceMovesRemaining)
         {
+            _lastCombo = combo;
+            _lastGraceMoves = graceMovesRemaining;
+
             if (comboBadgeRect == null)
             {
                 return;
@@ -628,12 +885,12 @@ namespace JellyBlockBlast.UI
             {
                 if (!active)
                 {
-                    comboBadgeText.text = "COMBO x0";
+                    comboBadgeText.text = Loc.Get("hud.combo_idle");
                     comboBadgeText.color = new Color(0.62f, 0.68f, 0.84f, 0.72f);
                 }
                 else
                 {
-                    comboBadgeText.text = combo >= 2 ? $"COMBO x{combo}" : "STREAK READY";
+                    comboBadgeText.text = combo >= 2 ? Loc.Format("hud.combo_fmt", combo) : Loc.Get("hud.combo_ready");
                     comboBadgeText.color = combo >= 4
                         ? new Color(0.45f, 0.95f, 1.0f, 1f)
                         : (combo >= 2 ? new Color(1.0f, 0.85f, 0.25f, 1f) : new Color(0.90f, 0.94f, 1.0f, 1f));
@@ -816,10 +1073,202 @@ namespace JellyBlockBlast.UI
             _shockwaveRingSprite = Sprite.Create(_shockwaveRingTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
+        private void BuildProceduralBoosterIcons()
+        {
+            if (_rotateIconSprite == null)
+            {
+                _rotateIconSprite = BuildRotateIconSprite(out _rotateIconTexture);
+            }
+            if (_refreshIconSprite == null)
+            {
+                _refreshIconSprite = BuildRefreshIconSprite(out _refreshIconTexture);
+            }
+            if (_laserIconSprite == null)
+            {
+                _laserIconSprite = BuildCrossLaserIconSprite(out _laserIconTexture);
+            }
+        }
+
+        private static Sprite BuildRotateIconSprite(out Texture2D tex)
+        {
+            const int size = 64;
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color[] px = new Color[size * size];
+            Color glow = new Color(0.35f, 0.94f, 1.00f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size - 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size - 0.5f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float ang = Mathf.Atan2(ny, nx) * Mathf.Rad2Deg;
+                    float alpha = 0f;
+
+                    // Crisp 265-degree circular arrow arc
+                    bool inArc = !(ang > -55f && ang < 28f);
+                    if (inArc)
+                    {
+                        float dArc = Mathf.Abs(r - 0.30f);
+                        alpha = Mathf.Max(alpha, Mathf.Clamp01(1f - dArc / 0.068f));
+                    }
+
+                    // Clockwise arrowhead pointing down-right
+                    if (IconTri(nx, ny, 0.14f, 0.18f, 0.43f, 0.22f, 0.30f, -0.06f))
+                    {
+                        alpha = 1f;
+                    }
+
+                    // Center dot pivot cue
+                    if (r < 0.075f)
+                    {
+                        alpha = Mathf.Max(alpha, Mathf.Clamp01((0.075f - r) / 0.025f) * 0.85f);
+                    }
+
+                    Color c = Color.Lerp(glow, Color.white, alpha * 0.55f);
+                    c.a = alpha;
+                    px[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildRefreshIconSprite(out Texture2D tex)
+        {
+            const int size = 64;
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color[] px = new Color[size * size];
+            Color mint = new Color(0.42f, 0.98f, 0.72f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size - 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size - 0.5f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float ang = Mathf.Atan2(ny, nx) * Mathf.Rad2Deg;
+                    float alpha = 0f;
+
+                    // Top arc (25..155 deg) + Bottom arc (-155..-25 deg)
+                    bool topArc = ang >= 22f && ang <= 155f;
+                    bool botArc = ang >= -158f && ang <= -25f;
+                    if (topArc || botArc)
+                    {
+                        float dArc = Mathf.Abs(r - 0.31f);
+                        alpha = Mathf.Max(alpha, Mathf.Clamp01(1f - dArc / 0.066f));
+                    }
+
+                    // Right arrowhead (from top arc, pointing down-right)
+                    if (IconTri(nx, ny, 0.16f, 0.22f, 0.43f, 0.25f, 0.32f, 0.01f))
+                    {
+                        alpha = 1f;
+                    }
+                    // Left arrowhead (from bottom arc, pointing up-left)
+                    if (IconTri(nx, ny, -0.16f, -0.22f, -0.43f, -0.25f, -0.32f, -0.01f))
+                    {
+                        alpha = 1f;
+                    }
+
+                    Color c = Color.Lerp(mint, Color.white, alpha * 0.50f);
+                    c.a = alpha;
+                    px[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildCrossLaserIconSprite(out Texture2D tex)
+        {
+            const int size = 64;
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color[] px = new Color[size * size];
+            Color beamCyan = new Color(0.28f, 0.94f, 1.00f, 1f);
+            Color coreGold = new Color(1.00f, 0.86f, 0.30f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y + 0.5f) / size - 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size - 0.5f;
+                    float ax = Mathf.Abs(nx);
+                    float ay = Mathf.Abs(ny);
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+
+                    // Horizontal & vertical tapered '+' laser beams
+                    float hHalfThick = Mathf.Lerp(0.082f, 0.032f, Mathf.Clamp01(ax / 0.45f));
+                    float vHalfThick = Mathf.Lerp(0.082f, 0.032f, Mathf.Clamp01(ay / 0.45f));
+
+                    float hAlpha = ax <= 0.45f ? Mathf.Clamp01(1f - ay / hHalfThick) : 0f;
+                    float vAlpha = ay <= 0.45f ? Mathf.Clamp01(1f - ax / vHalfThick) : 0f;
+                    float beamAlpha = Mathf.Max(hAlpha, vAlpha);
+
+                    // Subtle outer targeting reticle ring
+                    float ringDist = Mathf.Abs(r - 0.27f);
+                    float ringAlpha = Mathf.Clamp01(1f - ringDist / 0.042f) * 0.82f;
+
+                    // Bright diamond energy core at center
+                    float diamond = ax + ay;
+                    float coreAlpha = Mathf.Clamp01(1f - diamond / 0.17f);
+
+                    float totalA = Mathf.Max(Mathf.Max(beamAlpha, ringAlpha), coreAlpha);
+                    Color col = Color.Lerp(beamCyan, coreGold, ringAlpha * 0.65f);
+                    col = Color.Lerp(col, Color.white, Mathf.Max(coreAlpha, beamAlpha * 0.55f));
+                    col.a = totalA;
+                    px[y * size + x] = col;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static bool IconTri(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
+        {
+            float d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+            float d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+            float d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+            bool hasNeg = (d1 < 0f) || (d2 < 0f) || (d3 < 0f);
+            bool hasPos = (d1 > 0f) || (d2 > 0f) || (d3 > 0f);
+            return !(hasNeg && hasPos);
+        }
+
         private void OnDestroy()
         {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= RefreshLocalizedTexts;
+                _subscribedLoc = false;
+            }
             if (_shockwaveRingSprite != null) Destroy(_shockwaveRingSprite);
             if (_shockwaveRingTexture != null) Destroy(_shockwaveRingTexture);
+            if (_rotateIconSprite != null) Destroy(_rotateIconSprite);
+            if (_rotateIconTexture != null) Destroy(_rotateIconTexture);
+            if (_refreshIconSprite != null) Destroy(_refreshIconSprite);
+            if (_refreshIconTexture != null) Destroy(_refreshIconTexture);
+            if (_laserIconSprite != null) Destroy(_laserIconSprite);
+            if (_laserIconTexture != null) Destroy(_laserIconTexture);
         }
 
         public void ClearActiveEffects()

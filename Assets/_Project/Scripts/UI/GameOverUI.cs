@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using JellyBlockBlast.Core;
 using JellyBlockBlast.Data;
 
 namespace JellyBlockBlast.UI
@@ -18,6 +19,10 @@ namespace JellyBlockBlast.UI
 
         private bool _isAnimatingIn;
         private float _animElapsed;
+        private bool _subscribedLoc;
+        private Text _titleLabel;
+        private Text _newBestLabel;
+        private Text _playAgainLabel;
 
         public void SetReferences(
             GameObject root,
@@ -50,7 +55,44 @@ namespace JellyBlockBlast.UI
                 }
             }
 
+            if (cardRect != null && _titleLabel == null)
+            {
+                _titleLabel = (cardRect.Find("Title") ?? cardRect.Find("Header"))?.GetComponent<Text>();
+            }
+            if (newBestBadge != null && _newBestLabel == null)
+            {
+                _newBestLabel = newBestBadge.GetComponentInChildren<Text>(true);
+            }
+            if (playAgainButton != null && _playAgainLabel == null)
+            {
+                _playAgainLabel = (playAgainButton.transform.Find("Label") ?? playAgainButton.transform.Find("Text"))?.GetComponent<Text>()
+                    ?? playAgainButton.GetComponentInChildren<Text>(true);
+            }
+
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += RefreshLocalizedTexts;
+                _subscribedLoc = true;
+            }
+            RefreshLocalizedTexts();
+
             Hide();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= RefreshLocalizedTexts;
+                _subscribedLoc = false;
+            }
+        }
+
+        public void RefreshLocalizedTexts()
+        {
+            if (_titleLabel != null) _titleLabel.text = Loc.Get("gameover.title");
+            if (_newBestLabel != null) _newBestLabel.text = Loc.Get("gameover.new_best");
+            if (_playAgainLabel != null) _playAgainLabel.text = Loc.Get("gameover.play_again");
         }
 
         public void Show(int finalScore, int bestScore, int goldEarned, bool isNewBest)

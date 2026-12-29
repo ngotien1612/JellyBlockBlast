@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using JellyBlockBlast.Core;
 
 namespace JellyBlockBlast.Data
 {
@@ -87,6 +88,9 @@ namespace JellyBlockBlast.Data
             if (Data.bonusStars < 0) Data.bonusStars = 0;
             if (Data.dailyStreak < 0) Data.dailyStreak = 0;
             if (Data.lastCompletedDailyDate == null) Data.lastCompletedDailyDate = string.Empty;
+            if (string.IsNullOrEmpty(Data.languageCode)) Data.languageCode = Loc.LangEn;
+            Data.languageCode = Data.languageCode.StartsWith(Loc.LangVi, StringComparison.OrdinalIgnoreCase) ? Loc.LangVi : Loc.LangEn;
+            Loc.SetLanguage(Data.languageCode, notify: false);
 
             RecalculateTotalStars();
         }
@@ -458,6 +462,48 @@ namespace JellyBlockBlast.Data
         {
             Data.tutorialCompleted = false;
             Save();
+        }
+
+        public void SetLanguageCode(string code)
+        {
+            string normalized = (!string.IsNullOrEmpty(code) && code.StartsWith(Loc.LangVi, StringComparison.OrdinalIgnoreCase))
+                ? Loc.LangVi
+                : Loc.LangEn;
+            Data.languageCode = normalized;
+            Save();
+            Loc.SetLanguage(normalized, notify: true);
+            OnSettingsChanged?.Invoke();
+        }
+
+        public void SetAutoHintEnabled(bool enabled)
+        {
+            Data.autoHintEnabled = enabled;
+            Save();
+            OnSettingsChanged?.Invoke();
+        }
+
+        public bool ConsumeFirstTimeRotateTip()
+        {
+            if (Data.seenRotateTip) return false;
+            Data.seenRotateTip = true;
+            _isDirty = true;
+            return true;
+        }
+
+        public bool ConsumeFirstTimeRefreshTip()
+        {
+            if (Data.seenRefreshTip) return false;
+            Data.seenRefreshTip = true;
+            _isDirty = true;
+            return true;
+        }
+
+        public bool ConsumeFirstTimeLaserTip()
+        {
+            if (Data.seenLaserTip) return false;
+            Data.seenLaserTip = true;
+            _isDirty = true;
+            return true;
         }
 
         public void ResetAllProgress()

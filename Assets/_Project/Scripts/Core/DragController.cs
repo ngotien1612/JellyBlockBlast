@@ -41,7 +41,10 @@ namespace JellyBlockBlast.Core
         private float _dragSparkleTimer;
         private Vector2 _lastSparkleScreenPos;
 
+        public bool IsDragging => _isDragging;
+
         public event Action<Vector3, Color> OnDragSparkleRequested;
+        public event Action OnUserPointerDown;
 
         public event Action<BlockPieceInstance, int, int, DragSourceType, int> OnPieceDroppedOnBoard;
         public event Action<int> OnTrayPieceDroppedOnHold;
@@ -93,6 +96,8 @@ namespace JellyBlockBlast.Core
             {
                 return;
             }
+
+            OnUserPointerDown?.Invoke();
 
             // Allow active booster targeting (e.g. Rotate Booster) to intercept slot taps cleanly
             if (OnSlotTapIntercept != null && OnSlotTapIntercept(sourceType, slotIndex))

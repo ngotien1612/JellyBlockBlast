@@ -43,6 +43,8 @@ namespace JellyBlockBlast.UI
         private int _currentStep; // 0 = inactive, 1, 2, 3
         private bool _isLandscape;
         private float _animTime;
+        private bool _subscribedLoc;
+        private Text _skipButtonLabel;
 
         public bool IsActive => _isActive;
         public int CurrentStep => _currentStep;
@@ -114,7 +116,41 @@ namespace JellyBlockBlast.UI
                 actionButton.onClick.AddListener(HandleActionButtonClicked);
             }
 
+            if (_skipButtonLabel == null && skipButton != null)
+            {
+                Transform lbl = skipButton.transform.Find("Label") ?? skipButton.transform.Find("Text");
+                _skipButtonLabel = lbl != null ? lbl.GetComponent<Text>() : skipButton.GetComponentInChildren<Text>(true);
+            }
+
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += RefreshLocalizedTexts;
+                _subscribedLoc = true;
+            }
+            RefreshLocalizedTexts();
+
             HideWithoutCompleting();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= RefreshLocalizedTexts;
+                _subscribedLoc = false;
+            }
+        }
+
+        public void RefreshLocalizedTexts()
+        {
+            if (_skipButtonLabel != null)
+            {
+                _skipButtonLabel.text = Loc.Get("tut.skip");
+            }
+            if (_isActive && _currentStep >= 1)
+            {
+                SetStep(_currentStep);
+            }
         }
 
         public void RefreshTargetRects(RectTransform feverRect)
@@ -213,16 +249,21 @@ namespace JellyBlockBlast.UI
             _currentStep = step;
             _animTime = 0f;
 
+            if (_skipButtonLabel != null)
+            {
+                _skipButtonLabel.text = Loc.Get("tut.skip");
+            }
+
             if (stepTagText != null)
             {
-                stepTagText.text = $"STEP {step}/3";
+                stepTagText.text = Loc.Format("tut.step_fmt", step);
             }
 
             if (step == 1)
             {
                 if (instructionText != null)
                 {
-                    instructionText.text = "DRAG A PIECE ONTO THE BOARD TO CLEAR LINES";
+                    instructionText.text = Loc.Get("tut.step1");
                 }
                 if (actionButton != null) actionButton.gameObject.SetActive(false);
                 if (pointerRect != null) pointerRect.gameObject.SetActive(true);
@@ -232,13 +273,13 @@ namespace JellyBlockBlast.UI
             {
                 if (instructionText != null)
                 {
-                    instructionText.text = "DROP A PIECE INTO HOLD TO SAVE OR SWAP IT";
+                    instructionText.text = Loc.Get("tut.step2");
                 }
                 if (actionButton != null)
                 {
                     actionButton.gameObject.SetActive(true);
                     if (actionButtonBg != null) actionButtonBg.color = new Color(0.22f, 0.54f, 0.88f, 1f);
-                    if (actionButtonLabel != null) actionButtonLabel.text = "NEXT";
+                    if (actionButtonLabel != null) actionButtonLabel.text = Loc.Get("tut.next");
                 }
                 if (pointerRect != null) pointerRect.gameObject.SetActive(true);
                 if (secondaryHighlightRect != null) secondaryHighlightRect.gameObject.SetActive(true);
@@ -247,13 +288,13 @@ namespace JellyBlockBlast.UI
             {
                 if (instructionText != null)
                 {
-                    instructionText.text = "USE BOOSTERS ANYTIME & CHAIN CLEARS FOR FEVER x3!";
+                    instructionText.text = Loc.Get("tut.step3");
                 }
                 if (actionButton != null)
                 {
                     actionButton.gameObject.SetActive(true);
                     if (actionButtonBg != null) actionButtonBg.color = new Color(0.18f, 0.80f, 0.44f, 1f);
-                    if (actionButtonLabel != null) actionButtonLabel.text = "GOT IT!";
+                    if (actionButtonLabel != null) actionButtonLabel.text = Loc.Get("tut.got_it");
                 }
                 if (pointerRect != null) pointerRect.gameObject.SetActive(false);
                 if (secondaryHighlightRect != null) secondaryHighlightRect.gameObject.SetActive(_feverRect != null);
@@ -312,7 +353,7 @@ namespace JellyBlockBlast.UI
 
                 if (pointerRect != null && TryGetFirstActiveTrayWorld(out Vector3 fromW) && _holdRect != null)
                 {
-                    AnimateSlidingPointer(fromW, _holdRect.position, "HOLD");
+                    AnimateSlidingPointer(fromW, _holdRect.position, Loc.Get("tut.hold_ptr"));
                 }
             }
             else if (_currentStep == 3)
