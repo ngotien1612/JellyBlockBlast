@@ -26,6 +26,8 @@ namespace JellyBlockBlast.UI
         [SerializeField] private SettingsUI settingsUI;
         [SerializeField] private MainMenuUI mainMenuUI;
         [SerializeField] private TutorialUI tutorialUI;
+        [SerializeField] private ReviveUI reviveUI;
+        [SerializeField] private QuestsChestUI questsChestUI;
         [SerializeField] private RectTransform shopCardRect;
         [SerializeField] private RectTransform menuCardRect;
 
@@ -70,6 +72,12 @@ namespace JellyBlockBlast.UI
         public void SetTutorialReference(TutorialUI tut)
         {
             tutorialUI = tut;
+        }
+
+        public void SetPhase9BModalReferences(ReviveUI rev, QuestsChestUI quests)
+        {
+            reviveUI = rev;
+            questsChestUI = quests;
         }
 
         public void Initialize()
@@ -176,6 +184,8 @@ namespace JellyBlockBlast.UI
             }
             mainMenuUI?.ApplyLevelSelectResponsiveLayout(IsLandscape, safeSize);
             tutorialUI?.ApplyResponsiveLayout(IsLandscape);
+            reviveUI?.ApplyResponsiveLayout(safeSize);
+            questsChestUI?.ApplyResponsiveLayout(safeSize);
 
             if (shopCardRect != null)
             {

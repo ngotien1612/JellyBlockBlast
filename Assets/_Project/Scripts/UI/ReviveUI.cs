@@ -1,0 +1,274 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using JellyBlockBlast.Core;
+using JellyBlockBlast.Data;
+
+namespace JellyBlockBlast.UI
+{
+    /// <summary>
+    /// Responsive "Second Chance / Revive" modal shown once per run before Game Over / No-Moves failure.
+    /// Spending 60 Gold clears the center 4x4 area and spawns a fresh guaranteed-placeable wave of 3 pieces.
+    /// </summary>
+    public class ReviveUI : MonoBehaviour
+    {
+        public const int ReviveGoldCost = 60;
+
+        [SerializeField] private GameObject rootPanel;
+        [SerializeField] private RectTransform cardRect;
+        [SerializeField] private Text titleText;
+        [SerializeField] private Text subtitleText;
+        [SerializeField] private Text goldBalanceText;
+        [SerializeField] private Button reviveButton;
+        [SerializeField] private Image reviveButtonBg;
+        [SerializeField] private Text reviveButtonLabel;
+        [SerializeField] private Button declineButton;
+        [SerializeField] private Text declineButtonLabel;
+
+        private Action _onReviveConfirmed;
+        private Action _onDeclined;
+        private int _currentGold;
+        private int _cost = ReviveGoldCost;
+        private bool _subscribedLoc;
+
+        public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
+
+        public void SetReferences(
+            GameObject root,
+            RectTransform card,
+            Text title,
+            Text subtitle,
+            Text goldTxt,
+            Button revBtn,
+            Image revBg,
+            Text revLbl,
+            Button decBtn,
+            Text decLbl)
+        {
+            rootPanel = root;
+            cardRect = card;
+            titleText = title;
+            subtitleText = subtitle;
+            goldBalanceText = goldTxt;
+            reviveButton = revBtn;
+            reviveButtonBg = revBg;
+            reviveButtonLabel = revLbl;
+            declineButton = decBtn;
+            declineButtonLabel = decLbl;
+        }
+
+        public void Initialize(BoardThemeSO theme)
+        {
+            EnsureBuilt(theme);
+
+            if (reviveButton != null)
+            {
+                reviveButton.onClick.RemoveAllListeners();
+                reviveButton.onClick.AddListener(HandleReviveClicked);
+            }
+            if (declineButton != null)
+            {
+                declineButton.onClick.RemoveAllListeners();
+                declineButton.onClick.AddListener(HandleDeclineClicked);
+            }
+
+            if (!_subscribedLoc)
+            {
+                Loc.OnLanguageChanged += RefreshLocalizedTexts;
+                _subscribedLoc = true;
+            }
+
+            Hide();
+        }
+
+        private void OnDestroy()
+        {
+            if (_subscribedLoc)
+            {
+                Loc.OnLanguageChanged -= RefreshLocalizedTexts;
+                _subscribedLoc = false;
+            }
+        }
+
+        public void Show(int currentGold, int cost, Action onReviveConfirmed, Action onDeclined)
+        {
+            _currentGold = currentGold;
+            _cost = Mathf.Max(1, cost);
+            _onReviveConfirmed = onReviveConfirmed;
+            _onDeclined = onDeclined;
+
+            if (rootPanel != null) rootPanel.SetActive(true);
+            RefreshLocalizedTexts();
+        }
+
+        public void Hide()
+        {
+            if (rootPanel != null) rootPanel.SetActive(false);
+        }
+
+        public void TriggerRevive()
+        {
+            HandleReviveClicked();
+        }
+
+        public void TriggerDecline()
+        {
+            HandleDeclineClicked();
+        }
+
+        private void HandleReviveClicked()
+        {
+            if (_currentGold < _cost) return;
+            Action cb = _onReviveConfirmed;
+            Hide();
+            cb?.Invoke();
+        }
+
+        private void HandleDeclineClicked()
+        {
+            Action cb = _onDeclined;
+            Hide();
+            cb?.Invoke();
+        }
+
+        public void RefreshLocalizedTexts()
+        {
+            if (titleText != null) titleText.text = Loc.Get("revive.title");
+            if (subtitleText != null) subtitleText.text = Loc.Get("revive.subtitle");
+            if (goldBalanceText != null) goldBalanceText.text = Loc.Format("shop.gold_fmt", _currentGold.ToString("N0"));
+            if (declineButtonLabel != null) declineButtonLabel.text = Loc.Get("revive.no_thanks");
+
+            bool canAfford = _currentGold >= _cost;
+            if (reviveButton != null) reviveButton.interactable = canAfford;
+            if (reviveButtonBg != null)
+            {
+                reviveButtonBg.color = canAfford
+                    ? new Color(0.18f, 0.80f, 0.46f, 1f)
+                    : new Color(0.24f, 0.26f, 0.40f, 0.85f);
+            }
+            if (reviveButtonLabel != null)
+            {
+                reviveButtonLabel.text = canAfford
+                    ? Loc.Format("revive.btn_fmt", _cost)
+                    : Loc.Format("revive.need_gold_fmt", _cost, _currentGold);
+                reviveButtonLabel.color = canAfford ? new Color(0.04f, 0.14f, 0.08f, 1f) : new Color(0.76f, 0.80f, 0.92f, 0.88f);
+            }
+        }
+
+        public void ApplyResponsiveLayout(Vector2 safeRootSize)
+        {
+            if (cardRect == null) return;
+            float availW = Mathf.Max(180f, safeRootSize.x - 48f);
+            float availH = Mathf.Max(180f, safeRootSize.y - 60f);
+            float cw = Mathf.Clamp(availW, Mathf.Min(440f, availW), 560f);
+            float ch = Mathf.Clamp(availH, Mathf.Min(350f, availH), 420f);
+            cardRect.sizeDelta = new Vector2(cw, ch);
+        }
+
+        private void EnsureBuilt(BoardThemeSO theme)
+        {
+            if (rootPanel != null && cardRect != null && reviveButton != null && declineButton != null)
+            {
+                return;
+            }
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Sprite panelSp = theme != null ? theme.roundedPanelSprite : null;
+
+            rootPanel = gameObject;
+            var rootRt = GetComponent<RectTransform>();
+            if (rootRt == null) rootRt = gameObject.AddComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            var dimImg = GetComponent<Image>();
+            if (dimImg == null) dimImg = gameObject.AddComponent<Image>();
+            dimImg.color = new Color(0.03f, 0.04f, 0.11f, 0.78f);
+
+            var cardGo = new GameObject("ReviveCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+            cardGo.transform.SetParent(rootRt, false);
+            cardRect = cardGo.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRect.pivot = new Vector2(0.5f, 0.5f);
+            cardRect.sizeDelta = new Vector2(520f, 390f);
+
+            var cardBg = cardGo.GetComponent<Image>();
+            cardBg.sprite = panelSp;
+            cardBg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
+            cardBg.color = new Color(0.11f, 0.15f, 0.30f, 0.99f);
+            var cardOl = cardGo.GetComponent<Outline>();
+            cardOl.effectColor = new Color(0.28f, 0.88f, 1.00f, 0.85f);
+            cardOl.effectDistance = new Vector2(2f, -2f);
+
+            titleText = CreateLabel(cardRect, "Title", "SECOND CHANCE?", font, 32, new Color(1.0f, 0.88f, 0.30f, 1f),
+                new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.92f));
+            subtitleText = CreateLabel(cardRect, "Subtitle", "Clear the center 4x4 + fresh 3 pieces!", font, 20, new Color(0.88f, 0.94f, 1.0f, 0.96f),
+                new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.73f));
+            goldBalanceText = CreateLabel(cardRect, "GoldText", "100 GOLD", font, 20, new Color(1.0f, 0.84f, 0.24f, 1f),
+                new Vector2(0.20f, 0.44f), new Vector2(0.80f, 0.55f));
+
+            reviveButton = CreateActionBtn(cardRect, "ReviveBtn", "REVIVE (60 G)", font, panelSp,
+                new Color(0.18f, 0.80f, 0.46f, 1f), new Color(0.04f, 0.14f, 0.08f, 1f),
+                new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.41f), out reviveButtonBg, out reviveButtonLabel);
+
+            declineButton = CreateActionBtn(cardRect, "DeclineBtn", "NO THANKS", font, panelSp,
+                new Color(0.26f, 0.28f, 0.44f, 0.95f), new Color(0.86f, 0.90f, 0.98f, 1f),
+                new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.20f), out _, out declineButtonLabel);
+        }
+
+        private static Text CreateLabel(Transform parent, string name, string text, Font font, int maxSize, Color color, Vector2 minA, Vector2 maxA)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var txt = go.GetComponent<Text>();
+            txt.font = font;
+            txt.fontStyle = FontStyle.Bold;
+            txt.fontSize = maxSize;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 12;
+            txt.resizeTextMaxSize = maxSize;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = color;
+            txt.text = text;
+            txt.raycastTarget = false;
+            return txt;
+        }
+
+        private static Button CreateActionBtn(
+            Transform parent,
+            string name,
+            string label,
+            Font font,
+            Sprite panelSp,
+            Color bgCol,
+            Color txtCol,
+            Vector2 minA,
+            Vector2 maxA,
+            out Image bgImg,
+            out Text lblTxt)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            bgImg = go.GetComponent<Image>();
+            bgImg.sprite = panelSp;
+            bgImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
+            bgImg.color = bgCol;
+
+            lblTxt = CreateLabel(rt, "Label", label, font, 22, txtCol, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.92f));
+            return go.GetComponent<Button>();
+        }
+    }
+}

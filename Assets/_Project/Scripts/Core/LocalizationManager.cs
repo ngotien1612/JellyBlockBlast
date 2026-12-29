@@ -177,7 +177,54 @@ namespace JellyBlockBlast.Core
             ["result.daily_title"] = "DAILY CHALLENGE",
             ["result.daily_goal_fmt"] = "{0}  •  GOAL: {1}",
             ["result.try_same_seed"] = "TRY SAME SEED",
-            ["result.retry_daily"] = "RETRY DAILY"
+            ["result.retry_daily"] = "RETRY DAILY",
+
+            // Phase 9B: Revive / Second Chance
+            ["revive.title"] = "SECOND CHANCE?",
+            ["revive.subtitle"] = "Clear the center 4x4 + fresh 3 pieces!",
+            ["revive.btn_fmt"] = "REVIVE ({0} G)",
+            ["revive.need_gold_fmt"] = "NEED {0} G  (HAVE {1} G)",
+            ["revive.no_thanks"] = "NO THANKS",
+            ["revive.popup"] = "SECOND CHANCE!",
+
+            // Phase 9B: Daily Quests & Repeatable Star Chest
+            ["menu.quests_chest"] = "QUESTS & CHEST",
+            ["quests.title"] = "QUESTS & STAR CHEST",
+            ["quests.close"] = "CLOSE",
+            ["quests.chest_title"] = "STAR CHEST  •  +120 GOLD",
+            ["quests.chest_progress_fmt"] = "{0} / {1} ★  (TOTAL: {2} ★)",
+            ["quests.chest_next_fmt"] = "NEXT CHEST AT {0} ★",
+            ["quests.chest_claim_fmt"] = "OPEN CHEST (+{0} G)",
+            ["quests.chest_locked"] = "EARN STARS IN LEVELS",
+            ["quests.chest_claimed_msg_fmt"] = "STAR CHEST OPENED! +{0} GOLD!",
+            ["quests.daily_header"] = "TODAY'S DAILY QUESTS",
+            ["quests.q1_title"] = "Clear 10 Lines",
+            ["quests.q2_title"] = "Hit Combo x2+ (3 Times)",
+            ["quests.q3_title"] = "Win 1 Level or Play 15 Moves",
+            ["quests.claim_fmt"] = "CLAIM +{0} G",
+            ["quests.claimed"] = "CLAIMED ✓",
+            ["quests.in_progress"] = "IN PROGRESS",
+            ["quests.claimed_msg_fmt"] = "QUEST CLAIMED! +{0} GOLD!",
+
+            // Phase 9B: 4-Room Decor Navigation & Names
+            ["room.prev"] = "< PREV",
+            ["room.next"] = "NEXT >",
+            ["room.page_fmt"] = "ROOM {0} / {1}  •  {2}",
+            ["room.name.cozy_jelly_studio"] = "Cozy Jelly Studio",
+            ["room.name.sakura_sushi_bar"] = "Sakura Sushi Bar",
+            ["room.name.ocean_cafe"] = "Ocean Rooftop Café",
+            ["room.name.starlight_lab"] = "Starlight Observatory",
+            ["room.theme.cozy_studio"] = "Cozy Studio Theme",
+            ["room.theme.sakura_bar"] = "Sakura Bar Theme",
+            ["room.theme.ocean_breeze"] = "Ocean Breeze Theme",
+            ["room.theme.starlight_galaxy"] = "Starlight Galaxy Theme",
+
+            // Phase 9B: Share / Copy Score Card
+            ["share.btn"] = "SHARE SCORE",
+            ["share.copied"] = "COPIED!",
+            ["share.endless_fmt"] = "JellyBlockBlast [Endless] Score: {0} | Best: {1} | Can you beat me?",
+            ["share.gravity_fmt"] = "JellyBlockBlast [Gravity Mode] Score: {0} | Best: {1} | Cascade master!",
+            ["share.daily_fmt"] = "JellyBlockBlast [Daily {0}] Score: {1} | Streak: {2} day(s)!"
         };
 
         private static readonly Dictionary<string, string> ViTable = new Dictionary<string, string>(160)
@@ -338,7 +385,54 @@ namespace JellyBlockBlast.Core
             ["result.daily_title"] = "THỬ THÁCH NGÀY",
             ["result.daily_goal_fmt"] = "{0}  •  MỤC TIÊU: {1}",
             ["result.try_same_seed"] = "THỬ LẠI CÙNG ĐỀ",
-            ["result.retry_daily"] = "CHƠI LẠI"
+            ["result.retry_daily"] = "CHƠI LẠI",
+
+            // Phase 9B: Revive / Second Chance
+            ["revive.title"] = "CƠ HỘI THỨ 2?",
+            ["revive.subtitle"] = "Dọn sạch 4x4 giữa bàn + 3 khối mới!",
+            ["revive.btn_fmt"] = "CỨU BÀN ({0} G)",
+            ["revive.need_gold_fmt"] = "CẦN {0} G  (ĐANG CÓ {1} G)",
+            ["revive.no_thanks"] = "KHÔNG, CẢM ƠN",
+            ["revive.popup"] = "CỨU BÀN THÀNH CÔNG!",
+
+            // Phase 9B: Daily Quests & Repeatable Star Chest
+            ["menu.quests_chest"] = "NHIỆM VỤ & RƯƠNG",
+            ["quests.title"] = "NHIỆM VỤ & RƯƠNG SAO",
+            ["quests.close"] = "ĐÓNG",
+            ["quests.chest_title"] = "RƯƠNG SAO  •  +120 VÀNG",
+            ["quests.chest_progress_fmt"] = "{0} / {1} ★  (TỔNG: {2} ★)",
+            ["quests.chest_next_fmt"] = "RƯƠNG KẾ TIẾP Ở MỐC {0} ★",
+            ["quests.chest_claim_fmt"] = "MỞ RƯƠNG (+{0} G)",
+            ["quests.chest_locked"] = "KIẾM SAO Ở CHẾ ĐỘ MÀN",
+            ["quests.chest_claimed_msg_fmt"] = "ĐÃ MỞ RƯƠNG SAO! +{0} VÀNG!",
+            ["quests.daily_header"] = "NHIỆM VỤ HẰNG NGÀY",
+            ["quests.q1_title"] = "Xóa 10 hàng / cột",
+            ["quests.q2_title"] = "Đạt Combo x2+ (3 lần)",
+            ["quests.q3_title"] = "Thắng 1 màn hoặc đặt 15 khối",
+            ["quests.claim_fmt"] = "NHẬN +{0} G",
+            ["quests.claimed"] = "ĐÃ NHẬN ✓",
+            ["quests.in_progress"] = "ĐANG LÀM",
+            ["quests.claimed_msg_fmt"] = "ĐÃ NHẬN THƯỞNG! +{0} VÀNG!",
+
+            // Phase 9B: 4-Room Decor Navigation & Names
+            ["room.prev"] = "< TRƯỚC",
+            ["room.next"] = "SAU >",
+            ["room.page_fmt"] = "PHÒNG {0} / {1}  •  {2}",
+            ["room.name.cozy_jelly_studio"] = "Studio Thạch Ấm Cúng",
+            ["room.name.sakura_sushi_bar"] = "Quán Sushi Hoa Anh Đào",
+            ["room.name.ocean_cafe"] = "Café Sân Thượng Biển",
+            ["room.name.starlight_lab"] = "Đài Thiên Văn Ánh Sao",
+            ["room.theme.cozy_studio"] = "Nền Studio Ấm",
+            ["room.theme.sakura_bar"] = "Nền Quán Sakura",
+            ["room.theme.ocean_breeze"] = "Nền Gió Biển",
+            ["room.theme.starlight_galaxy"] = "Nền Ngân Hà Sao",
+
+            // Phase 9B: Share / Copy Score Card
+            ["share.btn"] = "CHIA SẺ ĐIỂM",
+            ["share.copied"] = "ĐÃ SAO CHÉP!",
+            ["share.endless_fmt"] = "JellyBlockBlast [Vô Tận] Điểm: {0} | Kỷ lục: {1} | Phá kỷ lục này nhé!",
+            ["share.gravity_fmt"] = "JellyBlockBlast [Trọng Lực] Điểm: {0} | Kỷ lục: {1} | Chuỗi rơi cực đã!",
+            ["share.daily_fmt"] = "JellyBlockBlast [Thử Thách {0}] Điểm: {1} | Chuỗi: {2} ngày!"
         };
 
         public static void SetLanguage(string languageCode, bool notify = true)

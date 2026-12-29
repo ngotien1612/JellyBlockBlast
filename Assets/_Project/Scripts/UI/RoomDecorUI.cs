@@ -27,11 +27,14 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Text feedbackText;
         [SerializeField] private Button closeButton;
 
-        [Header("Room Tabs")]
+        [Header("Room Tabs / 4-Room Switcher")]
         [SerializeField] private Button room1TabBtn;
         [SerializeField] private Image room1TabBg;
         [SerializeField] private Button room2TabBtn;
         [SerializeField] private Image room2TabBg;
+        [SerializeField] private Button prevRoomBtn;
+        [SerializeField] private Button nextRoomBtn;
+        [SerializeField] private Text roomIndicatorText;
 
         [Header("Layered Room Stage")]
         [SerializeField] private Image roomBaseImage;
@@ -65,9 +68,24 @@ namespace JellyBlockBlast.UI
         private bool _subscribedLoc;
         private Text _headerTitleLabel;
         private Text _closeBtnLabel;
+        private Text _prevRoomLabel;
+        private Text _nextRoomLabel;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
         public int ActiveRoomIndex => _activeRoomIndex;
+        public int TotalRooms => RoomCatalog.Rooms.Length;
+
+        public void SetSpriteLibrary(NamedSprite[] sprites)
+        {
+            spriteLibrary = sprites;
+        }
+
+        public void SetRoomNavReferences(Button prevBtn, Button nextBtn, Text indicatorTxt)
+        {
+            prevRoomBtn = prevBtn;
+            nextRoomBtn = nextBtn;
+            roomIndicatorText = indicatorTxt;
+        }
 
         public void SetReferences(
             GameObject root,
@@ -160,6 +178,8 @@ namespace JellyBlockBlast.UI
                 });
             }
 
+            EnsureFourRoomNavBar();
+
             if (room1TabBtn != null)
             {
                 room1TabBtn.onClick.RemoveAllListeners();
@@ -169,6 +189,16 @@ namespace JellyBlockBlast.UI
             {
                 room2TabBtn.onClick.RemoveAllListeners();
                 room2TabBtn.onClick.AddListener(() => { _audio?.PlayBoosterClick(); SelectRoom(1); });
+            }
+            if (prevRoomBtn != null)
+            {
+                prevRoomBtn.onClick.RemoveAllListeners();
+                prevRoomBtn.onClick.AddListener(() => { _audio?.PlayBoosterClick(); PrevRoom(); });
+            }
+            if (nextRoomBtn != null)
+            {
+                nextRoomBtn.onClick.RemoveAllListeners();
+                nextRoomBtn.onClick.AddListener(() => { _audio?.PlayBoosterClick(); NextRoom(); });
             }
 
             if (itemButtons != null)
@@ -221,6 +251,16 @@ namespace JellyBlockBlast.UI
                 _closeBtnLabel = (closeButton.transform.Find("Label") ?? closeButton.transform.Find("Text"))?.GetComponent<Text>()
                     ?? closeButton.GetComponentInChildren<Text>(true);
             }
+            if (prevRoomBtn != null && _prevRoomLabel == null)
+            {
+                _prevRoomLabel = (prevRoomBtn.transform.Find("Label") ?? prevRoomBtn.transform.Find("Text"))?.GetComponent<Text>()
+                    ?? prevRoomBtn.GetComponentInChildren<Text>(true);
+            }
+            if (nextRoomBtn != null && _nextRoomLabel == null)
+            {
+                _nextRoomLabel = (nextRoomBtn.transform.Find("Label") ?? nextRoomBtn.transform.Find("Text"))?.GetComponent<Text>()
+                    ?? nextRoomBtn.GetComponentInChildren<Text>(true);
+            }
         }
 
         private void RefreshStaticLabels()
@@ -228,6 +268,101 @@ namespace JellyBlockBlast.UI
             ResolveStaticLabels();
             if (_headerTitleLabel != null) _headerTitleLabel.text = Loc.Get("room.title");
             if (_closeBtnLabel != null) _closeBtnLabel.text = Loc.Get("room.close");
+            if (_prevRoomLabel != null) _prevRoomLabel.text = Loc.Get("room.prev");
+            if (_nextRoomLabel != null) _nextRoomLabel.text = Loc.Get("room.next");
+        }
+
+        private void EnsureFourRoomNavBar()
+        {
+            if (cardRect == null) return;
+
+            // Hide legacy 2-room tabs when 4-room nav bar is active
+            if (room1TabBtn != null) room1TabBtn.gameObject.SetActive(false);
+            if (room2TabBtn != null) room2TabBtn.gameObject.SetActive(false);
+
+            Transform navBar = cardRect.Find("RoomNavBar");
+            if (navBar != null)
+            {
+                if (prevRoomBtn == null) prevRoomBtn = navBar.Find("PrevRoomBtn")?.GetComponent<Button>();
+                if (nextRoomBtn == null) nextRoomBtn = navBar.Find("NextRoomBtn")?.GetComponent<Button>();
+                if (roomIndicatorText == null) roomIndicatorText = navBar.Find("RoomIndicatorText")?.GetComponent<Text>();
+                return;
+            }
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var barGo = new GameObject("RoomNavBar", typeof(RectTransform));
+            barGo.transform.SetParent(cardRect, false);
+            var barRt = barGo.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0.04f, 0.805f);
+            barRt.anchorMax = new Vector2(0.96f, 0.868f);
+            barRt.offsetMin = Vector2.zero;
+            barRt.offsetMax = Vector2.zero;
+
+            prevRoomBtn = CreateNavBtn(barRt, "PrevRoomBtn", "< PREV", font, new Vector2(0.00f, 0.05f), new Vector2(0.22f, 0.95f));
+            nextRoomBtn = CreateNavBtn(barRt, "NextRoomBtn", "NEXT >", font, new Vector2(0.78f, 0.05f), new Vector2(1.00f, 0.95f));
+
+            var indGo = new GameObject("RoomIndicatorText", typeof(RectTransform), typeof(Text));
+            indGo.transform.SetParent(barRt, false);
+            var indRt = indGo.GetComponent<RectTransform>();
+            indRt.anchorMin = new Vector2(0.23f, 0.00f);
+            indRt.anchorMax = new Vector2(0.77f, 1.00f);
+            indRt.offsetMin = Vector2.zero;
+            indRt.offsetMax = Vector2.zero;
+            roomIndicatorText = indGo.GetComponent<Text>();
+            roomIndicatorText.font = font;
+            roomIndicatorText.fontStyle = FontStyle.Bold;
+            roomIndicatorText.fontSize = 18;
+            roomIndicatorText.resizeTextForBestFit = true;
+            roomIndicatorText.resizeTextMinSize = 11;
+            roomIndicatorText.resizeTextMaxSize = 19;
+            roomIndicatorText.alignment = TextAnchor.MiddleCenter;
+            roomIndicatorText.color = Color.white;
+            roomIndicatorText.raycastTarget = false;
+        }
+
+        private static Button CreateNavBtn(Transform parent, string name, string label, Font font, Vector2 minA, Vector2 maxA)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.22f, 0.42f, 0.78f, 0.96f);
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            lblGo.transform.SetParent(rt, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = new Vector2(0.06f, 0.06f);
+            lblRt.anchorMax = new Vector2(0.94f, 0.94f);
+            lblRt.offsetMin = Vector2.zero;
+            lblRt.offsetMax = Vector2.zero;
+            var txt = lblGo.GetComponent<Text>();
+            txt.font = font;
+            txt.fontStyle = FontStyle.Bold;
+            txt.fontSize = 16;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 10;
+            txt.resizeTextMaxSize = 17;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = Color.white;
+            txt.text = label;
+            txt.raycastTarget = false;
+            return go.GetComponent<Button>();
+        }
+
+        public void PrevRoom()
+        {
+            int total = RoomCatalog.Rooms.Length;
+            SelectRoom((_activeRoomIndex - 1 + total) % total);
+        }
+
+        public void NextRoom()
+        {
+            int total = RoomCatalog.Rooms.Length;
+            SelectRoom((_activeRoomIndex + 1) % total);
         }
 
         public void Show(int roomIndex = 0)
@@ -307,7 +442,8 @@ namespace JellyBlockBlast.UI
                 {
                     SpawnSparklesAtLayer(roomStageRect, 28);
                 }
-                SetFeedback(Loc.Format("room.complete_msg_fmt", room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant()));
+                string bonusName = Loc.Get($"room.theme.{room.BonusThemeId}");
+                SetFeedback(Loc.Format("room.complete_msg_fmt", room.CompletionGoldReward, bonusName.ToUpperInvariant()));
                 _onRoomCompletedCallback?.Invoke(room.RoomId, room.CompletionGoldReward, room.BonusThemeId);
                 Refresh();
             }
@@ -331,6 +467,16 @@ namespace JellyBlockBlast.UI
             {
                 starsBalanceText.text = Loc.Format("room.stars_fmt", availStars);
             }
+
+            string localizedRoomName = Loc.Get($"room.name.{room.RoomId}");
+            string localizedThemeName = Loc.Get($"room.theme.{room.BonusThemeId}");
+
+            if (roomIndicatorText != null)
+            {
+                roomIndicatorText.text = Loc.Format("room.page_fmt", _activeRoomIndex + 1, rooms.Length, localizedRoomName);
+            }
+            if (prevRoomBtn != null) prevRoomBtn.interactable = rooms.Length > 1;
+            if (nextRoomBtn != null) nextRoomBtn.interactable = rooms.Length > 1;
 
             Color activeTab = new Color(0.24f, 0.72f, 0.98f, 1f);
             Color inactiveTab = new Color(0.18f, 0.21f, 0.38f, 0.95f);
@@ -410,8 +556,8 @@ namespace JellyBlockBlast.UI
             {
                 bool completed = _save.IsRoomCompleted(room.RoomId);
                 roomProgressText.text = completed
-                    ? Loc.Format("room.progress_done_fmt", room.DisplayName.ToUpperInvariant(), room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant())
-                    : Loc.Format("room.progress_fmt", unlockedCount, room.CompletionGoldReward, room.BonusThemeDisplayName.ToUpperInvariant());
+                    ? Loc.Format("room.progress_done_fmt", localizedRoomName.ToUpperInvariant(), room.CompletionGoldReward, localizedThemeName.ToUpperInvariant())
+                    : Loc.Format("room.progress_fmt", unlockedCount, room.CompletionGoldReward, localizedThemeName.ToUpperInvariant());
             }
         }
 

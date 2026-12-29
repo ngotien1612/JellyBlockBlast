@@ -31,6 +31,8 @@ namespace JellyBlockBlast.UI
         [SerializeField] private GameObject dailyCompletedBadge;
         [SerializeField] private Button decorRoomButton;
         [SerializeField] private GameObject decorRoomBadge;
+        [SerializeField] private Button questsChestButton;
+        [SerializeField] private GameObject questsChestBadge;
         [SerializeField] private Button shopButton;
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button closeLevelSelectButton;
@@ -51,6 +53,7 @@ namespace JellyBlockBlast.UI
         private Action _onPlayGravity;
         private Action _onPlayDaily;
         private Action _onOpenDecorRoom;
+        private Action _onOpenQuestsChest;
         private Action _onOpenShop;
         private Action _onOpenSettings;
         private SaveManager _cachedSaveManager;
@@ -63,6 +66,8 @@ namespace JellyBlockBlast.UI
         private Text _gravityBtnLabel;
         private Text _decorBtnLabel;
         private Text _decorBadgeLabel;
+        private Text _questsBtnLabel;
+        private Text _questsBadgeLabel;
         private Text _dailyDoneBadgeLabel;
         private Text _shopBtnLabel;
         private Text _settingsBtnLabel;
@@ -119,6 +124,12 @@ namespace JellyBlockBlast.UI
             settingsButton = settingsBtn;
         }
 
+        public void SetPhase9BReferences(Button questsBtn, GameObject questsBadge)
+        {
+            questsChestButton = questsBtn;
+            questsChestBadge = questsBadge;
+        }
+
         public void SetPhase4BReferences(
             Button gravityBtn,
             Button dailyBtn,
@@ -152,7 +163,8 @@ namespace JellyBlockBlast.UI
             Action onOpenDecorRoom = null,
             Action onOpenSettings = null,
             Action onPlayGravity = null,
-            Action onPlayDaily = null)
+            Action onPlayDaily = null,
+            Action onOpenQuestsChest = null)
         {
             _onPlayLevel = onPlayLevel;
             _onPlayEndless = onPlayEndless;
@@ -161,6 +173,7 @@ namespace JellyBlockBlast.UI
             _onOpenShop = onOpenShop;
             _onOpenDecorRoom = onOpenDecorRoom;
             _onOpenSettings = onOpenSettings;
+            _onOpenQuestsChest = onOpenQuestsChest;
 
             if (levelModeButton != null)
             {
@@ -191,6 +204,20 @@ namespace JellyBlockBlast.UI
             {
                 decorRoomButton.onClick.RemoveAllListeners();
                 decorRoomButton.onClick.AddListener(() => _onOpenDecorRoom?.Invoke());
+            }
+            if (questsChestButton == null && rootPanel != null)
+            {
+                Transform qTr = rootPanel.transform.Find("MenuCard/QuestsChestBtn");
+                if (qTr != null)
+                {
+                    questsChestButton = qTr.GetComponent<Button>();
+                    questsChestBadge = qTr.Find("QuestsBadge")?.gameObject;
+                }
+            }
+            if (questsChestButton != null)
+            {
+                questsChestButton.onClick.RemoveAllListeners();
+                questsChestButton.onClick.AddListener(() => _onOpenQuestsChest?.Invoke());
             }
             if (shopButton != null)
             {
@@ -288,6 +315,7 @@ namespace JellyBlockBlast.UI
             _endlessBtnLabel = FindButtonDirectLabel(endlessModeButton);
             _gravityBtnLabel = FindButtonDirectLabel(gravityModeButton);
             _decorBtnLabel = FindButtonDirectLabel(decorRoomButton);
+            _questsBtnLabel = FindButtonDirectLabel(questsChestButton);
             _shopBtnLabel = FindButtonDirectLabel(shopButton);
             _settingsBtnLabel = FindButtonDirectLabel(settingsButton);
             _closeLvlSelectLabel = FindButtonDirectLabel(closeLevelSelectButton);
@@ -295,6 +323,7 @@ namespace JellyBlockBlast.UI
             _nextPageLabel = FindButtonDirectLabel(nextPageButton);
 
             if (decorRoomBadge != null) _decorBadgeLabel = decorRoomBadge.GetComponentInChildren<Text>(true);
+            if (questsChestBadge != null) _questsBadgeLabel = questsChestBadge.GetComponentInChildren<Text>(true);
             if (dailyCompletedBadge != null) _dailyDoneBadgeLabel = dailyCompletedBadge.GetComponentInChildren<Text>(true);
             if (levelSelectCardRect != null)
             {
@@ -321,6 +350,8 @@ namespace JellyBlockBlast.UI
             ApplyBestFitText(_gravityBtnLabel, Loc.Get("menu.gravity"), 12, 22);
             ApplyBestFitText(_decorBtnLabel, Loc.Get("menu.decor"), 11, 19);
             ApplyBestFitText(_decorBadgeLabel, Loc.Get("menu.new_badge"), 9, 14);
+            ApplyBestFitText(_questsBtnLabel, Loc.Get("menu.quests_chest"), 11, 19);
+            ApplyBestFitText(_questsBadgeLabel, Loc.Get("menu.new_badge"), 9, 14);
             ApplyBestFitText(_dailyDoneBadgeLabel, Loc.Get("menu.daily_done"), 9, 15);
             ApplyBestFitText(_shopBtnLabel, Loc.Get("menu.shop"), 12, 20);
             ApplyBestFitText(_settingsBtnLabel, Loc.Get("menu.set"), 10, 17);
@@ -437,6 +468,10 @@ namespace JellyBlockBlast.UI
             if (decorRoomBadge != null)
             {
                 decorRoomBadge.SetActive(RoomCatalog.HasAnyAffordableItem(saveManager));
+            }
+            if (questsChestBadge != null)
+            {
+                questsChestBadge.SetActive(saveManager.HasAnyClaimableQuestOrChest());
             }
             if (levelModeButtonLabel != null)
             {

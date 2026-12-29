@@ -138,6 +138,42 @@ namespace JellyBlockBlast.Data
                         new RoomDecorItemDef("bar_lanterns",   "Paper Lanterns",   3, "Room2_Lanterns", new Vector2(0.08f, 0.72f), new Vector2(0.54f, 0.98f)),
                         new RoomDecorItemDef("bar_platter",    "Sushi Platter",    3, "Room2_Platter",  new Vector2(0.20f, 0.42f), new Vector2(0.58f, 0.62f)),
                         new RoomDecorItemDef("bar_maneki",     "Lucky Maneki",     4, "Room2_Maneki",   new Vector2(0.66f, 0.44f), new Vector2(0.86f, 0.72f))
+                    }),
+
+                new RoomDefinition(
+                    roomId: "ocean_cafe",
+                    displayName: "Ocean Rooftop Café",
+                    subtitle: "Breezy sunset terrace overlooking the sea",
+                    baseSpriteName: "Room3_Base",
+                    completionGoldReward: 300,
+                    bonusThemeId: "ocean_breeze",
+                    bonusThemeDisplayName: "Ocean Breeze Theme",
+                    items: new[]
+                    {
+                        new RoomDecorItemDef("cafe_deck",      "Teak Deck Rug",       4, "Room3_Deck",     new Vector2(0.10f, 0.03f), new Vector2(0.90f, 0.27f)),
+                        new RoomDecorItemDef("cafe_umbrella",  "Coastal Parasol",     5, "Room3_Umbrella", new Vector2(0.04f, 0.40f), new Vector2(0.46f, 0.92f)),
+                        new RoomDecorItemDef("cafe_table",     "Espresso Table",      4, "Room3_Table",    new Vector2(0.16f, 0.16f), new Vector2(0.56f, 0.50f)),
+                        new RoomDecorItemDef("cafe_bar",       "Tiki Gelato Bar",     6, "Room3_Bar",      new Vector2(0.54f, 0.20f), new Vector2(0.95f, 0.62f)),
+                        new RoomDecorItemDef("cafe_palms",     "Potted Palm",         5, "Room3_Palm",     new Vector2(0.76f, 0.44f), new Vector2(0.97f, 0.90f)),
+                        new RoomDecorItemDef("cafe_lights",    "Bistro Fairy Lights", 7, "Room3_Lights",   new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.98f))
+                    }),
+
+                new RoomDefinition(
+                    roomId: "starlight_lab",
+                    displayName: "Starlight Observatory",
+                    subtitle: "Cozy cosmic dome beneath aurora skies",
+                    baseSpriteName: "Room4_Base",
+                    completionGoldReward: 350,
+                    bonusThemeId: "starlight_galaxy",
+                    bonusThemeDisplayName: "Starlight Galaxy Theme",
+                    items: new[]
+                    {
+                        new RoomDecorItemDef("star_rug",       "Nebula Carpet",       5, "Room4_Rug",       new Vector2(0.14f, 0.03f), new Vector2(0.86f, 0.28f)),
+                        new RoomDecorItemDef("star_dome",      "Aurora Dome Window",  8, "Room4_Dome",      new Vector2(0.24f, 0.56f), new Vector2(0.76f, 0.96f)),
+                        new RoomDecorItemDef("star_desk",      "Astro Chart Desk",    5, "Room4_Desk",      new Vector2(0.06f, 0.20f), new Vector2(0.46f, 0.56f)),
+                        new RoomDecorItemDef("star_telescope", "Brass Telescope",     6, "Room4_Telescope", new Vector2(0.52f, 0.22f), new Vector2(0.92f, 0.76f)),
+                        new RoomDecorItemDef("star_orrery",    "Glowing Orrery",      7, "Room4_Orrery",    new Vector2(0.14f, 0.46f), new Vector2(0.40f, 0.74f)),
+                        new RoomDecorItemDef("star_cat",       "Astro Kitty",         6, "Room4_Cat",       new Vector2(0.40f, 0.14f), new Vector2(0.60f, 0.38f))
                     })
             };
         }

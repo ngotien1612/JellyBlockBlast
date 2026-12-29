@@ -18,13 +18,20 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Button primaryButton;
         [SerializeField] private Text primaryButtonLabel;
         [SerializeField] private Button homeButton;
+        [SerializeField] private Button shareScoreButton;
+        [SerializeField] private Text shareScoreLabel;
 
         private Action _primaryAction;
         private Action _homeAction;
+        private Action _onShareClicked;
         private bool _isAnimatingIn;
         private float _animElapsed;
         private bool _subscribedLoc;
         private Text _homeButtonLabel;
+        private string _lastDailyDate = "";
+        private int _lastDailyScore;
+        private int _lastDailyStreak;
+        private float _copiedTimer;
 
         public void SetReferences(
             GameObject root,
@@ -52,9 +59,10 @@ namespace JellyBlockBlast.UI
             homeButton = homeBtn;
         }
 
-        public void Initialize(Action onHomeClicked)
+        public void Initialize(Action onHomeClicked, Action onShareClicked = null)
         {
             _homeAction = onHomeClicked;
+            _onShareClicked = onShareClicked;
 
             if (primaryButton != null)
             {
@@ -65,6 +73,13 @@ namespace JellyBlockBlast.UI
             {
                 homeButton.onClick.RemoveAllListeners();
                 homeButton.onClick.AddListener(() => _homeAction?.Invoke());
+            }
+
+            EnsureShareButtonBuilt();
+            if (shareScoreButton != null)
+            {
+                shareScoreButton.onClick.RemoveAllListeners();
+                shareScoreButton.onClick.AddListener(() => TriggerShareScore());
             }
 
             if (homeButton != null && _homeButtonLabel == null)
@@ -95,6 +110,68 @@ namespace JellyBlockBlast.UI
         public void RefreshLocalizedTexts()
         {
             if (_homeButtonLabel != null) _homeButtonLabel.text = Loc.Get("result.home");
+            if (shareScoreLabel != null && _copiedTimer <= 0f)
+            {
+                shareScoreLabel.text = Loc.Get("share.btn");
+            }
+        }
+
+        private void EnsureShareButtonBuilt()
+        {
+            if (cardRect == null || shareScoreButton != null) return;
+            Transform existing = cardRect.Find("ShareScoreBtn");
+            if (existing != null)
+            {
+                shareScoreButton = existing.GetComponent<Button>();
+                shareScoreLabel = existing.GetComponentInChildren<Text>(true);
+                return;
+            }
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var go = new GameObject("ShareScoreBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(cardRect, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.18f, 0.255f);
+            rt.anchorMax = new Vector2(0.82f, 0.345f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var bg = go.GetComponent<Image>();
+            bg.color = new Color(0.20f, 0.62f, 0.94f, 1f);
+
+            var lblGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            lblGo.transform.SetParent(rt, false);
+            var lblRt = lblGo.GetComponent<RectTransform>();
+            lblRt.anchorMin = new Vector2(0.05f, 0.08f);
+            lblRt.anchorMax = new Vector2(0.95f, 0.92f);
+            lblRt.offsetMin = Vector2.zero;
+            lblRt.offsetMax = Vector2.zero;
+            shareScoreLabel = lblGo.GetComponent<Text>();
+            shareScoreLabel.font = font;
+            shareScoreLabel.fontStyle = FontStyle.Bold;
+            shareScoreLabel.fontSize = 18;
+            shareScoreLabel.resizeTextForBestFit = true;
+            shareScoreLabel.resizeTextMinSize = 11;
+            shareScoreLabel.resizeTextMaxSize = 19;
+            shareScoreLabel.alignment = TextAnchor.MiddleCenter;
+            shareScoreLabel.color = Color.white;
+            shareScoreLabel.text = Loc.Get("share.btn");
+            shareScoreLabel.raycastTarget = false;
+
+            shareScoreButton = go.GetComponent<Button>();
+            go.SetActive(false);
+        }
+
+        public string TriggerShareScore()
+        {
+            string summary = Loc.Format("share.daily_fmt", _lastDailyDate, _lastDailyScore.ToString("N0"), _lastDailyStreak);
+            GUIUtility.systemCopyBuffer = summary;
+            _onShareClicked?.Invoke();
+            _copiedTimer = 2.0f;
+            if (shareScoreLabel != null)
+            {
+                shareScoreLabel.text = Loc.Get("share.copied");
+            }
+            return summary;
         }
 
         public void ShowVictory(
@@ -107,6 +184,7 @@ namespace JellyBlockBlast.UI
             Action onPrimaryAction)
         {
             _primaryAction = onPrimaryAction;
+            if (shareScoreButton != null) shareScoreButton.gameObject.SetActive(false);
 
             if (headerText != null)
             {
@@ -143,6 +221,7 @@ namespace JellyBlockBlast.UI
         public void ShowFailure(int levelNumber, string reason, int finalScore, Action onRetryAction)
         {
             _primaryAction = onRetryAction;
+            if (shareScoreButton != null) shareScoreButton.gameObject.SetActive(false);
 
             if (headerText != null)
             {
@@ -186,6 +265,12 @@ namespace JellyBlockBlast.UI
             Action onReplayAction)
         {
             _primaryAction = onReplayAction;
+            _lastDailyDate = dateKey;
+            _lastDailyScore = finalScore;
+            _lastDailyStreak = streak;
+            _copiedTimer = 0f;
+            if (shareScoreButton != null) shareScoreButton.gameObject.SetActive(true);
+            RefreshLocalizedTexts();
 
             if (headerText != null)
             {
@@ -226,6 +311,7 @@ namespace JellyBlockBlast.UI
         public void ShowDailyFailure(string dateKey, int finalScore, int targetScore, Action onRetryAction)
         {
             _primaryAction = onRetryAction;
+            if (shareScoreButton != null) shareScoreButton.gameObject.SetActive(false);
 
             if (headerText != null)
             {
@@ -283,6 +369,15 @@ namespace JellyBlockBlast.UI
 
         private void Update()
         {
+            if (_copiedTimer > 0f)
+            {
+                _copiedTimer -= Time.unscaledDeltaTime;
+                if (_copiedTimer <= 0f && shareScoreLabel != null)
+                {
+                    shareScoreLabel.text = Loc.Get("share.btn");
+                }
+            }
+
             if (!_isAnimatingIn)
             {
                 return;

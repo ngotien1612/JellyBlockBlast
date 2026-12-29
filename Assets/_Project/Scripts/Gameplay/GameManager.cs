@@ -35,6 +35,8 @@ namespace JellyBlockBlast.Gameplay
         [SerializeField] private RoomDecorUI roomDecorUI;
         [SerializeField] private SettingsUI settingsUI;
         [SerializeField] private TutorialUI tutorialUI;
+        [SerializeField] private ReviveUI reviveUI;
+        [SerializeField] private QuestsChestUI questsChestUI;
         [SerializeField] private AudioManager audioManager;
         [SerializeField] private ResponsiveLayoutController layoutController;
 
@@ -56,6 +58,7 @@ namespace JellyBlockBlast.Gameplay
         private readonly List<int> _completedColsBuffer = new List<int>(GridManager.GridSize);
         private readonly List<Vector2Int> _explodedBombsBuffer = new List<Vector2Int>(8);
         private readonly List<Vector2Int> _cascadeAnchorBuffer = new List<Vector2Int>(8);
+        private readonly List<Vector2Int> _reviveCenterCellsBuffer = new List<Vector2Int>(16);
 
         private GameMode _currentMode = GameMode.Endless;
         private int _currentLevelNumber = 1;
@@ -65,6 +68,7 @@ namespace JellyBlockBlast.Gameplay
         private bool _isGameOver;
         private bool _inMainMenu;
         private bool _dailyWonThisRun;
+        private bool _reviveUsedThisRun;
         private bool _isGravityCascading;
         private Coroutine _gravityCascadeCoroutine;
         private System.Random _dailySplashRng;
@@ -77,6 +81,7 @@ namespace JellyBlockBlast.Gameplay
         public int CurrentLevelNumber => _currentLevelNumber;
         public bool IsGravityCascading => _isGravityCascading;
         public bool IsIdleHintActive => _isIdleHintShowing && gridManager != null && gridManager.IsHintPreviewActive;
+        public bool ReviveUsedThisRun => _reviveUsedThisRun;
         public BlockSkinSO ActiveSkin => activeSkin;
         public BoardThemeSO ActiveTheme => activeTheme;
 
@@ -142,6 +147,17 @@ namespace JellyBlockBlast.Gameplay
             tutorialUI = tut;
         }
 
+        public void SetPhase9BReferences(ReviveUI rev, QuestsChestUI quests)
+        {
+            reviveUI = rev;
+            questsChestUI = quests;
+        }
+
+        public void SetThemeCatalog(BoardThemeSO[] themesCatalog)
+        {
+            availableThemes = themesCatalog;
+        }
+
         private void Awake()
         {
             Application.targetFrameRate = 60;
@@ -184,6 +200,7 @@ namespace JellyBlockBlast.Gameplay
                 saveManager.OnGoldChanged -= HandleGoldChanged;
                 saveManager.OnHighScoreChanged -= HandleHighScoreChanged;
                 saveManager.OnStarsChanged -= HandleStarsChanged;
+                saveManager.OnQuestsOrChestChanged -= HandleQuestsOrChestChanged;
             }
             if (layoutController != null)
             {
@@ -267,8 +284,8 @@ namespace JellyBlockBlast.Gameplay
                 () => { ClearIdleAutoHint(); audioManager?.PlayBoosterClick(); boosterManager.CancelTargeting(); },
                 OpenSettings);
 
-            gameOverUI.Initialize(activeTheme, RestartGame);
-            levelResultUI.Initialize(ShowMainMenu);
+            gameOverUI.Initialize(activeTheme, RestartGame, () => audioManager?.PlayBoosterClick());
+            levelResultUI.Initialize(ShowMainMenu, () => audioManager?.PlayBoosterClick());
 
             mainMenuUI.Initialize(
                 StartLevelMode,
@@ -277,7 +294,13 @@ namespace JellyBlockBlast.Gameplay
                 OpenRoomDecor,
                 OpenSettings,
                 StartGravityMode,
-                StartDailyChallenge);
+                StartDailyChallenge,
+                OpenQuestsChest);
+
+            EnsurePhase9BOverlaysCreated();
+            reviveUI?.Initialize(activeTheme);
+            questsChestUI?.Initialize(saveManager, audioManager, activeTheme, HandleModalOverlayClosed);
+            layoutController.SetPhase9BModalReferences(reviveUI, questsChestUI);
 
             shopUI.Initialize(
                 saveManager,
@@ -319,6 +342,7 @@ namespace JellyBlockBlast.Gameplay
             saveManager.OnGoldChanged += HandleGoldChanged;
             saveManager.OnHighScoreChanged += HandleHighScoreChanged;
             saveManager.OnStarsChanged += HandleStarsChanged;
+            saveManager.OnQuestsOrChestChanged += HandleQuestsOrChestChanged;
 
             if (!_subscribedLoc)
             {
@@ -368,11 +392,38 @@ namespace JellyBlockBlast.Gameplay
             mainMenuUI?.Refresh(saveManager);
         }
 
+        private void EnsurePhase9BOverlaysCreated()
+        {
+            Transform safeRoot = gameplayRoot != null ? gameplayRoot.transform.parent : null;
+            if (reviveUI == null)
+            {
+                reviveUI = FindAnyObjectByType<ReviveUI>(FindObjectsInactive.Include);
+                if (reviveUI == null && safeRoot != null)
+                {
+                    var go = new GameObject("ReviveOverlay", typeof(RectTransform), typeof(ReviveUI));
+                    go.transform.SetParent(safeRoot, false);
+                    reviveUI = go.GetComponent<ReviveUI>();
+                }
+            }
+            if (questsChestUI == null)
+            {
+                questsChestUI = FindAnyObjectByType<QuestsChestUI>(FindObjectsInactive.Include);
+                if (questsChestUI == null && safeRoot != null)
+                {
+                    var go = new GameObject("QuestsChestOverlay", typeof(RectTransform), typeof(QuestsChestUI));
+                    go.transform.SetParent(safeRoot, false);
+                    questsChestUI = go.GetComponent<QuestsChestUI>();
+                }
+            }
+        }
+
         private bool IsAnyModalOpen()
         {
             return (shopUI != null && shopUI.IsVisible)
                 || (roomDecorUI != null && roomDecorUI.IsVisible)
-                || (settingsUI != null && settingsUI.IsVisible);
+                || (settingsUI != null && settingsUI.IsVisible)
+                || (reviveUI != null && reviveUI.IsVisible)
+                || (questsChestUI != null && questsChestUI.IsVisible);
         }
 
         private void Update()
@@ -580,6 +631,8 @@ namespace JellyBlockBlast.Gameplay
             hudUI?.ClearActiveEffects();
             gameOverUI?.Hide();
             levelResultUI?.Hide();
+            reviveUI?.Hide();
+            questsChestUI?.Hide();
             shopUI?.Hide();
             roomDecorUI?.Hide();
             settingsUI?.Hide();
@@ -628,6 +681,8 @@ namespace JellyBlockBlast.Gameplay
             shopUI?.Hide();
             roomDecorUI?.Hide();
             settingsUI?.Hide();
+            questsChestUI?.Hide();
+            reviveUI?.Hide();
             if (gameplayRoot != null) gameplayRoot.SetActive(true);
             layoutController?.ForceRebuildLayout();
         }
@@ -665,7 +720,21 @@ namespace JellyBlockBlast.Gameplay
             dragController?.SetEnabled(false);
             shopUI?.Hide();
             roomDecorUI?.Hide();
+            questsChestUI?.Hide();
             settingsUI?.Show();
+        }
+
+        public void OpenQuestsChest()
+        {
+            ClearIdleAutoHint();
+            saveManager?.FlushIfDirty();
+            audioManager?.PlayBoosterClick();
+            boosterManager?.CancelTargeting();
+            dragController?.SetEnabled(false);
+            shopUI?.Hide();
+            roomDecorUI?.Hide();
+            settingsUI?.Hide();
+            questsChestUI?.Show();
         }
 
         private void HandleModalOverlayClosed()
@@ -723,9 +792,11 @@ namespace JellyBlockBlast.Gameplay
             _goldEarnedThisRun = 0;
             _beatBestThisRun = false;
             _dailyWonThisRun = false;
+            _reviveUsedThisRun = false;
 
             gameOverUI.Hide();
             levelResultUI.Hide();
+            reviveUI?.Hide();
             dragController.SetEnabled(true);
             hudUI.ClearActiveEffects();
             holdSlotManager.ResetHold();
@@ -898,6 +969,7 @@ namespace JellyBlockBlast.Gameplay
             }
 
             AddScore(piece.Shape.Cells.Length * 10 * feverMult);
+            saveManager.RecordQuestMovePlayed();
             tutorialUI?.NotifyPiecePlacedOnBoard();
 
             // 2. Evaluate completed rows & columns
@@ -905,6 +977,8 @@ namespace JellyBlockBlast.Gameplay
             int linesCleared = _completedRowsBuffer.Count + _completedColsBuffer.Count;
 
             comboSystem.OnMoveResolved(linesCleared, out int newCombo, out bool showComboPopup);
+            if (linesCleared > 0) saveManager.RecordQuestLinesCleared(linesCleared);
+            if (linesCleared > 0 && newCombo >= 2) saveManager.RecordQuestComboHit();
             bool jellyBurstTriggered = false;
             bool bossHitThisTurn = false;
 
@@ -1112,6 +1186,7 @@ namespace JellyBlockBlast.Gameplay
             }
 
             int cascadeMultiplier = cascadeStep + 1; // x2, x3, x4...
+            saveManager.RecordQuestLinesCleared(cascadeLines);
             SpawnLineClearFlashes(_completedRowsBuffer, _completedColsBuffer, comboSystem.IsFeverActive);
             _cascadeAnchorBuffer.Clear();
             ClearResolutionResult res = specialBlockResolver.ResolveClears(
@@ -1626,6 +1701,7 @@ namespace JellyBlockBlast.Gameplay
 
             int starsEarned = levelController.CalculateStars(_score);
             int goldReward = levelController.CurrentLevel != null ? levelController.CurrentLevel.goldReward : 40;
+            saveManager.RecordQuestLevelWon();
             int newStars = saveManager.RecordLevelVictory(_currentLevelNumber, starsEarned, goldReward, levelController.TotalLevels);
             saveManager.FlushIfDirty();
 
@@ -1659,6 +1735,11 @@ namespace JellyBlockBlast.Gameplay
                 () => StartLevelMode(_currentLevelNumber));
         }
 
+        public void TriggerNoMovesCheckForTest()
+        {
+            CheckForGameOver();
+        }
+
         private void CheckForGameOver()
         {
             if (blockSpawner.HasAnyPlaceablePiece())
@@ -1676,6 +1757,92 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
+            // Phase 9B: Offer Second Chance / Revive ONCE per run before Game Over / No-Moves Level Failure
+            if (!_reviveUsedThisRun && reviveUI != null)
+            {
+                ClearIdleAutoHint();
+                boosterManager?.CancelTargeting();
+                dragController?.SetEnabled(false);
+                saveManager?.FlushIfDirty();
+                reviveUI.Show(
+                    saveManager.Data.gold,
+                    ReviveUI.ReviveGoldCost,
+                    () => ExecuteRevive(),
+                    CompleteGameOverAfterReviveDeclined);
+                return;
+            }
+
+            CompleteGameOverAfterReviveDeclined();
+        }
+
+        public bool ExecuteRevive()
+        {
+            if (_reviveUsedThisRun || _isGameOver || _inMainMenu || gridManager == null)
+            {
+                return false;
+            }
+
+            if (saveManager == null || !saveManager.TrySpendGold(ReviveUI.ReviveGoldCost))
+            {
+                CompleteGameOverAfterReviveDeclined();
+                return false;
+            }
+
+            _reviveUsedThisRun = true;
+            ClearIdleAutoHint();
+            reviveUI?.Hide();
+
+            // Clear center 4x4 (cols 2..5, rows 2..5) safely respecting Ice, Gems, Countdown Bombs & Boss
+            _reviveCenterCellsBuffer.Clear();
+            for (int r = 2; r <= 5; r++)
+            {
+                for (int c = 2; c <= 5; c++)
+                {
+                    if (gridManager.IsOccupied(c, r))
+                    {
+                        _reviveCenterCellsBuffer.Add(new Vector2Int(c, r));
+                    }
+                }
+            }
+
+            if (_reviveCenterCellsBuffer.Count > 0)
+            {
+                gridManager.ClearCells(_reviveCenterCellsBuffer, extraBurstPerCell: 5, out CellClearSummary revSum);
+
+                if (_currentMode == GameMode.Level)
+                {
+                    if (revSum.GemsCollected > 0) levelController.RecordClearedGems(revSum.GemsCollected);
+                    hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
+                }
+                else if (_currentMode == GameMode.Gravity)
+                {
+                    gridManager.ApplyGravityDownward();
+                }
+            }
+
+            Vector3 boardCenter = gridManager.GridAreaRect.position;
+            audioManager?.PlayFeverActivate();
+            hudUI.ShowPopupAtWorld(Loc.Get("revive.popup"), new Color(0.32f, 0.98f, 0.72f, 1f), boardCenter, fontSize: 60, yOffset: 36f);
+            hudUI.SpawnBurstAtWorld(boardCenter, new Color(0.32f, 0.96f, 1.0f, 1f), 26);
+            hudUI.SpawnShockwaveAtWorld(boardCenter, new Color(0.30f, 0.96f, 0.78f, 0.96f), 58f, 440f, 0.34f);
+            hudUI.TriggerBoardShake(18f, 0.22f);
+
+            // Spawn fresh guaranteed-placeable wave of 3 pieces
+            blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
+            holdSlotManager.RefreshVisual();
+
+            if (_currentMode == GameMode.Level && levelController.AreObjectivesComplete(_score, gridManager))
+            {
+                TriggerLevelVictory();
+                return true;
+            }
+
+            dragController.SetEnabled(true);
+            return true;
+        }
+
+        private void CompleteGameOverAfterReviveDeclined()
+        {
             if (_currentMode == GameMode.Level)
             {
                 TriggerLevelFailure(Loc.Get("fx.no_moves"));
@@ -1701,7 +1868,7 @@ namespace JellyBlockBlast.Gameplay
             dragController.SetEnabled(false);
             saveManager.FlushIfDirty();
             int bestForMode = _currentMode == GameMode.Gravity ? saveManager.Data.gravityHighScore : saveManager.Data.highScore;
-            gameOverUI.Show(_score, bestForMode, _goldEarnedThisRun, _beatBestThisRun);
+            gameOverUI.Show(_score, bestForMode, _goldEarnedThisRun, _beatBestThisRun, isGravityMode: _currentMode == GameMode.Gravity);
         }
 
         private Vector3 ComputeCellsCenterWorld(List<Vector2Int> cells)
@@ -1754,6 +1921,11 @@ namespace JellyBlockBlast.Gameplay
         }
 
         private void HandleStarsChanged(int totalStars)
+        {
+            mainMenuUI?.Refresh(saveManager);
+        }
+
+        private void HandleQuestsOrChestChanged()
         {
             mainMenuUI?.Refresh(saveManager);
         }

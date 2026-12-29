@@ -46,5 +46,13 @@ namespace JellyBlockBlast.Data
         public bool seenRotateTip;
         public bool seenRefreshTip;
         public bool seenLaserTip;
+
+        // Phase 9B: 3 Daily Quests & Repeatable Star Chest (every 15 Total Stars)
+        public string dailyQuestDate = "";
+        public int questLinesCleared;
+        public int questCombosHit;
+        public int questGamesOrWins;
+        public int questClaimedMask;
+        public int starChestsClaimed;
     }
 }

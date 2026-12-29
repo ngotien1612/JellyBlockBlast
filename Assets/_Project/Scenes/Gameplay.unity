@@ -279,6 +279,94 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 11139532}
   m_CullTransparentMesh: 1
+--- !u!1 &11682147
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 11682148}
+  - component: {fileID: 11682149}
+  m_Layer: 0
+  m_Name: QuestsChestOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &11682148
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 11682147}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1668135362}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &11682149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 11682147}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d84ef63109e41044a28cc5513eeb82f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.UI.QuestsChestUI
+  rootPanel: {fileID: 0}
+  cardRect: {fileID: 0}
+  titleText: {fileID: 0}
+  closeButton: {fileID: 0}
+  closeButtonLabel: {fileID: 0}
+  feedbackText: {fileID: 0}
+  chestTitleText: {fileID: 0}
+  chestNextText: {fileID: 0}
+  chestProgressFillRect: {fileID: 0}
+  chestProgressFillImage: {fileID: 0}
+  chestProgressText: {fileID: 0}
+  chestClaimButton: {fileID: 0}
+  chestClaimBg: {fileID: 0}
+  chestClaimLabel: {fileID: 0}
+  dailyHeaderText: {fileID: 0}
+  questTitleTexts:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  questProgressTexts:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  questFillRects:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  questClaimButtons:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  questClaimBgs:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  questClaimLabels:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1 &12756288
 GameObject:
   m_ObjectHideFlags: 0
@@ -1118,7 +1206,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 19
+    m_MaxSize: 22
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -1957,7 +2045,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 18
+    m_MaxSize: 19
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -3556,6 +3644,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9921afac6cd26194183ffe1db723b308, type: 2}
   - {fileID: 11400000, guid: 330091679e12d8b4eb1a27a0716ef02c, type: 2}
   - {fileID: 11400000, guid: 7002037a827f0b6429050ec1974850bf, type: 2}
+  - {fileID: 11400000, guid: 9b5023c2164f6a54792031666f700f84, type: 2}
+  - {fileID: 11400000, guid: 139f94891d7580b4c88fbb3c6f831aed, type: 2}
   saveManager: {fileID: 212833706}
   gridManager: {fileID: 212833705}
   blockSpawner: {fileID: 212833704}
@@ -3573,6 +3663,8 @@ MonoBehaviour:
   roomDecorUI: {fileID: 212833709}
   settingsUI: {fileID: 212833708}
   tutorialUI: {fileID: 1684885092}
+  reviveUI: {fileID: 1689177652}
+  questsChestUI: {fileID: 11682149}
   audioManager: {fileID: 212833710}
   layoutController: {fileID: 212833692}
   mainCamera: {fileID: 1651739133}
@@ -3605,6 +3697,8 @@ MonoBehaviour:
   settingsUI: {fileID: 212833708}
   mainMenuUI: {fileID: 0}
   tutorialUI: {fileID: 1684885092}
+  reviveUI: {fileID: 1689177652}
+  questsChestUI: {fileID: 11682149}
   shopCardRect: {fileID: 1020734999}
   menuCardRect: {fileID: 1734935291}
 --- !u!114 &212833693
@@ -3713,6 +3807,8 @@ MonoBehaviour:
   dailyCompletedBadge: {fileID: 1220121194}
   decorRoomButton: {fileID: 1845913366}
   decorRoomBadge: {fileID: 1252847376}
+  questsChestButton: {fileID: 0}
+  questsChestBadge: {fileID: 0}
   shopButton: {fileID: 675903535}
   settingsButton: {fileID: 1675341962}
   closeLevelSelectButton: {fileID: 676963398}
@@ -3826,6 +3922,8 @@ MonoBehaviour:
   primaryButton: {fileID: 1927817884}
   primaryButtonLabel: {fileID: 1666083100}
   homeButton: {fileID: 331169204}
+  shareScoreButton: {fileID: 0}
+  shareScoreLabel: {fileID: 0}
 --- !u!114 &212833696
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3846,6 +3944,8 @@ MonoBehaviour:
   goldEarnedText: {fileID: 1816065826}
   newBestBadge: {fileID: 911259744}
   playAgainButton: {fileID: 1178249611}
+  shareScoreButton: {fileID: 0}
+  shareScoreLabel: {fileID: 0}
 --- !u!114 &212833697
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4105,6 +4205,9 @@ MonoBehaviour:
   room1TabBg: {fileID: 628757601}
   room2TabBtn: {fileID: 1728252891}
   room2TabBg: {fileID: 1728252892}
+  prevRoomBtn: {fileID: 0}
+  nextRoomBtn: {fileID: 0}
+  roomIndicatorText: {fileID: 0}
   roomBaseImage: {fileID: 1319550335}
   roomLayerImages:
   - {fileID: 66110758}
@@ -4171,6 +4274,34 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 1a4bc41731eabd748bd5b506d2b831e8, type: 3}
   - Key: Room2_Maneki
     Sprite: {fileID: 21300000, guid: 271b2fdef1d26fd4bb7ecf8c68a8fe3e, type: 3}
+  - Key: Room3_Base
+    Sprite: {fileID: 21300000, guid: fece24f8b03735641a81e38c9d420d04, type: 3}
+  - Key: Room3_Deck
+    Sprite: {fileID: 21300000, guid: 9fac06a276d8b654c941ca03396d1b5a, type: 3}
+  - Key: Room3_Umbrella
+    Sprite: {fileID: 21300000, guid: f06a7e41b2b6d164f90ed3547a1e79d3, type: 3}
+  - Key: Room3_Table
+    Sprite: {fileID: 21300000, guid: ad334750a2e9f8f4db832765ee167fb4, type: 3}
+  - Key: Room3_Bar
+    Sprite: {fileID: 21300000, guid: 2c597a7c85bf3f14481d5d79d01f4f2e, type: 3}
+  - Key: Room3_Palm
+    Sprite: {fileID: 21300000, guid: 34ebf3b93aa918347b7d7853d22ee7c9, type: 3}
+  - Key: Room3_Lights
+    Sprite: {fileID: 21300000, guid: 3e2e8f9b6759bd147a9368d0b2988359, type: 3}
+  - Key: Room4_Base
+    Sprite: {fileID: 21300000, guid: aa69c44f5c47c0e42ac4aa02ce2059bf, type: 3}
+  - Key: Room4_Rug
+    Sprite: {fileID: 21300000, guid: 677c7cec39e29f24590061eee47ced20, type: 3}
+  - Key: Room4_Dome
+    Sprite: {fileID: 21300000, guid: 7684c3489ffc7ac449e61a5a6989d933, type: 3}
+  - Key: Room4_Desk
+    Sprite: {fileID: 21300000, guid: 493f79ffe1aaeb1439ae649c8f1c6273, type: 3}
+  - Key: Room4_Telescope
+    Sprite: {fileID: 21300000, guid: a1e2cfbafd91fd541a34f5218559f609, type: 3}
+  - Key: Room4_Orrery
+    Sprite: {fileID: 21300000, guid: 18f7453b715990b4888a906d7ec81e14, type: 3}
+  - Key: Room4_Cat
+    Sprite: {fileID: 21300000, guid: 22970186d33383340817b71c475bd40d, type: 3}
   sparkleSprite: {fileID: 21300000, guid: d90dfe0db829a5647ba2a791da1ab1b7, type: 3}
 --- !u!114 &212833710
 MonoBehaviour:
@@ -7709,7 +7840,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 12
-    m_MaxSize: 20
+    m_MaxSize: 21
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -9190,7 +9321,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 10
-    m_MaxSize: 16
+    m_MaxSize: 17
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -9350,7 +9481,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 18
+    m_MaxSize: 19
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -11894,7 +12025,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 18
+    m_MaxSize: 22
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -11994,7 +12125,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 10
-    m_MaxSize: 16
+    m_MaxSize: 17
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -13206,7 +13337,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 10
-    m_MaxSize: 16
+    m_MaxSize: 17
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -15972,7 +16103,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 18
+    m_MaxSize: 22
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -23279,7 +23410,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 11
-    m_MaxSize: 18
+    m_MaxSize: 19
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -23936,6 +24067,8 @@ RectTransform:
   - {fileID: 1202055789}
   - {fileID: 1804933491}
   - {fileID: 378090275}
+  - {fileID: 1689177651}
+  - {fileID: 11682148}
   m_Father: {fileID: 1859533479}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -24549,6 +24682,65 @@ MonoBehaviour:
   pointerRect: {fileID: 167021020}
   pointerBg: {fileID: 167021021}
   pointerText: {fileID: 576923087}
+--- !u!1 &1689177650
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1689177651}
+  - component: {fileID: 1689177652}
+  m_Layer: 0
+  m_Name: ReviveOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1689177651
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1689177650}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1668135362}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1689177652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1689177650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 210373a9e09bc944eb52134784b6e9c9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JellyBlockBlast.UI.ReviveUI
+  rootPanel: {fileID: 0}
+  cardRect: {fileID: 0}
+  titleText: {fileID: 0}
+  subtitleText: {fileID: 0}
+  goldBalanceText: {fileID: 0}
+  reviveButton: {fileID: 0}
+  reviveButtonBg: {fileID: 0}
+  reviveButtonLabel: {fileID: 0}
+  declineButton: {fileID: 0}
+  declineButtonLabel: {fileID: 0}
 --- !u!1 &1691610011
 GameObject:
   m_ObjectHideFlags: 0
@@ -27463,7 +27655,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 1
     m_MinSize: 12
-    m_MaxSize: 20
+    m_MaxSize: 21
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 1

@@ -26,15 +26,15 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Button themesTabButton;
         [SerializeField] private Image themesTabBg;
 
-        [Header("Item Cards (Up to 6: 4 Skins, 6 Themes incl. 2 Room Bonuses)")]
-        [SerializeField] private GameObject[] cardRoots = new GameObject[6];
-        [SerializeField] private Image[] cardSwatchBg = new Image[6];
-        [SerializeField] private Image[] cardSwatchIcon = new Image[6];
-        [SerializeField] private Text[] cardTitleTexts = new Text[6];
-        [SerializeField] private Text[] cardSubtitleTexts = new Text[6];
-        [SerializeField] private Button[] cardActionButtons = new Button[6];
-        [SerializeField] private Image[] cardActionButtonBgs = new Image[6];
-        [SerializeField] private Text[] cardActionButtonTexts = new Text[6];
+        [Header("Item Cards (Up to 8: 4 Skins, 8 Themes incl. 4 Room Bonuses)")]
+        [SerializeField] private GameObject[] cardRoots = new GameObject[8];
+        [SerializeField] private Image[] cardSwatchBg = new Image[8];
+        [SerializeField] private Image[] cardSwatchIcon = new Image[8];
+        [SerializeField] private Text[] cardTitleTexts = new Text[8];
+        [SerializeField] private Text[] cardSubtitleTexts = new Text[8];
+        [SerializeField] private Button[] cardActionButtons = new Button[8];
+        [SerializeField] private Image[] cardActionButtonBgs = new Image[8];
+        [SerializeField] private Text[] cardActionButtonTexts = new Text[8];
 
         private ShopTab _activeTab = ShopTab.Skins;
         private BlockSkinSO[] _skins;
@@ -123,6 +123,8 @@ namespace JellyBlockBlast.UI
                 themesTabButton.onClick.RemoveAllListeners();
                 themesTabButton.onClick.AddListener(() => SelectTab(ShopTab.Themes));
             }
+
+            EnsureCardCapacity(8);
 
             if (cardActionButtons != null)
             {
@@ -272,9 +274,58 @@ namespace JellyBlockBlast.UI
             }
         }
 
+        private void EnsureCardCapacity(int desiredCount)
+        {
+            if (cardRoots == null || cardRoots.Length == 0 || cardRoots[0] == null) return;
+            if (cardRoots.Length >= desiredCount && cardRoots[desiredCount - 1] != null) return;
+
+            int oldLen = cardRoots.Length;
+            GameObject template = cardRoots[oldLen - 1] != null ? cardRoots[oldLen - 1] : cardRoots[0];
+            Transform parent = template.transform.parent;
+
+            Array.Resize(ref cardRoots, desiredCount);
+            Array.Resize(ref cardSwatchBg, desiredCount);
+            Array.Resize(ref cardSwatchIcon, desiredCount);
+            Array.Resize(ref cardTitleTexts, desiredCount);
+            Array.Resize(ref cardSubtitleTexts, desiredCount);
+            Array.Resize(ref cardActionButtons, desiredCount);
+            Array.Resize(ref cardActionButtonBgs, desiredCount);
+            Array.Resize(ref cardActionButtonTexts, desiredCount);
+
+            for (int i = 0; i < desiredCount; i++)
+            {
+                if (cardRoots[i] != null) continue;
+                GameObject cloned = Instantiate(template, parent, false);
+                cloned.name = $"ShopCard_{i}";
+                cardRoots[i] = cloned;
+                cardSwatchBg[i] = cloned.transform.Find("SwatchBg")?.GetComponent<Image>();
+                cardSwatchIcon[i] = cloned.transform.Find("SwatchBg/Icon")?.GetComponent<Image>();
+                cardTitleTexts[i] = cloned.transform.Find("Title")?.GetComponent<Text>();
+                cardSubtitleTexts[i] = cloned.transform.Find("Subtitle")?.GetComponent<Text>();
+                Transform actTr = cloned.transform.Find("ActionBtn");
+                if (actTr != null)
+                {
+                    cardActionButtons[i] = actTr.GetComponent<Button>();
+                    cardActionButtonBgs[i] = actTr.GetComponent<Image>();
+                    cardActionButtonTexts[i] = actTr.GetComponentInChildren<Text>(true);
+                }
+            }
+        }
+
         private void RefreshThemesCards()
         {
             int count = _themes != null ? _themes.Length : 0;
+            EnsureCardCapacity(Mathf.Max(6, count));
+
+            if (cardRoots != null && cardRoots.Length > 0 && cardRoots[0] != null)
+            {
+                GridLayoutGroup glg = cardRoots[0].transform.parent?.GetComponent<GridLayoutGroup>();
+                if (glg != null)
+                {
+                    glg.cellSize = count > 6 ? new Vector2(glg.cellSize.x, 96f) : new Vector2(glg.cellSize.x, 120f);
+                }
+            }
+
             for (int i = 0; i < cardRoots.Length; i++)
             {
                 bool hasItem = i < count && _themes[i] != null;
