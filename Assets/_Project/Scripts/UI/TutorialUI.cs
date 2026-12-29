@@ -32,6 +32,7 @@ namespace JellyBlockBlast.UI
 
         private GridManager _grid;
         private BlockSpawner _spawner;
+        private RectTransform _hudContainerRect;
         private RectTransform _trayRect;
         private RectTransform _holdRect;
         private RectTransform _boosterRect;
@@ -100,9 +101,11 @@ namespace JellyBlockBlast.UI
             _holdRect = holdRect;
             _boosterRect = boosterRect;
             _feverRect = feverRect;
+            _hudContainerRect = feverRect != null ? feverRect.parent as RectTransform : null;
             _onCompleted = onCompleted;
 
             EnsureBuilt(theme);
+            ApplyWarmAllAgesCardStyle();
 
             if (skipButton != null)
             {
@@ -155,7 +158,22 @@ namespace JellyBlockBlast.UI
 
         public void RefreshTargetRects(RectTransform feverRect)
         {
-            if (feverRect != null) _feverRect = feverRect;
+            if (feverRect != null)
+            {
+                _feverRect = feverRect;
+                if (_feverRect.parent is RectTransform hudRt)
+                {
+                    _hudContainerRect = hudRt;
+                }
+            }
+        }
+
+        public void NotifyBoosterActivated()
+        {
+            if (_isActive && _currentStep >= 3)
+            {
+                CompleteTutorial();
+            }
         }
 
         public void StartTutorial()
@@ -206,27 +224,130 @@ namespace JellyBlockBlast.UI
         public void ApplyResponsiveLayout(bool isLandscape)
         {
             _isLandscape = isLandscape;
-            if (bannerRect == null) return;
+            if (bannerRect == null || overlayRoot == null) return;
 
-            // Keep instruction banner away from the 8x8 board center in all orientations:
-            // Portrait/iPad -> sleek floating header near top safe edge (clear of board)
-            // Landscape -> upper-right panel above Hold/Tray (clear of board on left)
-            if (!isLandscape)
-            {
-                bannerRect.anchorMin = new Vector2(0.025f, 0.878f);
-                bannerRect.anchorMax = new Vector2(0.975f, 0.990f);
-            }
-            else
-            {
-                bannerRect.anchorMin = new Vector2(0.515f, 0.805f);
-                bannerRect.anchorMax = new Vector2(0.985f, 0.990f);
-            }
-            bannerRect.offsetMin = Vector2.zero;
-            bannerRect.offsetMax = Vector2.zero;
+            PositionBannerCleanlyBelowHud(isLandscape);
 
             if (_isActive)
             {
                 UpdateDynamicTracking(0f);
+            }
+        }
+
+        private void PositionBannerCleanlyBelowHud(bool isLandscape)
+        {
+            if (bannerRect == null || overlayRoot == null) return;
+
+            if (_hudContainerRect == null && _feverRect != null)
+            {
+                _hudContainerRect = _feverRect.parent as RectTransform;
+            }
+
+            Rect ovRect = overlayRoot.rect;
+            if (ovRect.width < 10f || ovRect.height < 10f)
+            {
+                return;
+            }
+
+            bannerRect.anchorMin = new Vector2(0.5f, 0.5f);
+            bannerRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bannerRect.pivot = new Vector2(0.5f, 1.0f);
+
+            if (!isLandscape)
+            {
+                // Portrait & iPad: position cleanly 12px BELOW HudContainer / ObjectiveBanner
+                // so HOME / SCORE / GOLD, FeverMeterBar (and its yellow highlight frame), and ObjectiveBanner are 100% uncovered!
+                float topLocalY = ovRect.yMax - 230f;
+                if (_hudContainerRect != null && _hudContainerRect.gameObject.activeInHierarchy)
+                {
+                    _hudContainerRect.GetWorldCorners(_cornersBuf);
+                    Vector2 hudBottomLeft = overlayRoot.InverseTransformPoint(_cornersBuf[0]);
+                    topLocalY = hudBottomLeft.y - 12f;
+                }
+
+                float cardW = Mathf.Min(ovRect.width - 36f, 690f);
+                float cardH = 92f;
+                bannerRect.sizeDelta = new Vector2(Mathf.Max(260f, cardW), cardH);
+                bannerRect.anchoredPosition = new Vector2(0f, topLocalY);
+            }
+            else
+            {
+                // Landscape:
+                // In Steps 1 & 2, place right below HudContainer on the right column (above Hold/Tray, clear of board & HUD).
+                // In Step 3 (when BoosterContainer & FeverMeterBar on the right column are highlighted), place neatly at the top
+                // of the left column so zero HUD, zero Fever highlight, and zero Booster highlight ever overlap or peek behind!
+                if (_currentStep == 3 && _grid != null && _grid.BoardFrameRect != null)
+                {
+                    _grid.BoardFrameRect.GetWorldCorners(_cornersBuf);
+                    Vector2 bMin = overlayRoot.InverseTransformPoint(_cornersBuf[0]);
+                    Vector2 bMax = overlayRoot.InverseTransformPoint(_cornersBuf[2]);
+                    float leftColCenterX = (bMin.x + bMax.x) * 0.5f;
+                    float cardW = Mathf.Clamp((bMax.x - bMin.x) * 1.02f, 360f, 680f);
+                    bannerRect.sizeDelta = new Vector2(cardW, 90f);
+                    bannerRect.anchoredPosition = new Vector2(leftColCenterX, Mathf.Min(ovRect.yMax - 12f, bMax.y));
+                }
+                else if (_hudContainerRect != null && _hudContainerRect.gameObject.activeInHierarchy)
+                {
+                    _hudContainerRect.GetWorldCorners(_cornersBuf);
+                    Vector2 hMin = overlayRoot.InverseTransformPoint(_cornersBuf[0]);
+                    Vector2 hMax = overlayRoot.InverseTransformPoint(_cornersBuf[2]);
+                    float rightCenterX = (hMin.x + hMax.x) * 0.5f;
+                    float cardW = Mathf.Clamp(hMax.x - hMin.x, 320f, 640f);
+                    bannerRect.sizeDelta = new Vector2(cardW, 88f);
+                    bannerRect.anchoredPosition = new Vector2(rightCenterX, hMin.y - 8f);
+                }
+                else
+                {
+                    bannerRect.sizeDelta = new Vector2(520f, 90f);
+                    bannerRect.anchoredPosition = new Vector2(ovRect.width * 0.24f, ovRect.yMax - 190f);
+                }
+            }
+        }
+
+        private void ApplyWarmAllAgesCardStyle()
+        {
+            if (bannerRect != null)
+            {
+                Image banImg = bannerRect.GetComponent<Image>();
+                if (banImg != null)
+                {
+                    banImg.sprite = null;
+                    banImg.type = Image.Type.Simple;
+                    banImg.color = new Color(0.24f, 0.18f, 0.44f, 1.00f);
+                }
+                Outline ol = bannerRect.GetComponent<Outline>();
+                if (ol == null) ol = bannerRect.gameObject.AddComponent<Outline>();
+                ol.effectColor = new Color(1.00f, 0.84f, 0.38f, 0.96f);
+                ol.effectDistance = new Vector2(2f, -2f);
+
+                Shadow sh = bannerRect.GetComponent<Shadow>();
+                if (sh == null) sh = bannerRect.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(0.07f, 0.04f, 0.15f, 0.58f);
+                sh.effectDistance = new Vector2(0f, -5f);
+            }
+
+            UIFontProvider.ApplyToText(stepTagText, isDisplay: true);
+            UIFontProvider.ApplyToText(instructionText, isDisplay: false);
+            UIFontProvider.ApplyToText(actionButtonLabel, isDisplay: true);
+            UIFontProvider.ApplyToText(pointerText, isDisplay: true);
+            if (_skipButtonLabel != null) UIFontProvider.ApplyToText(_skipButtonLabel, isDisplay: true);
+
+            if (skipButton != null)
+            {
+                Image skipBg = skipButton.GetComponent<Image>();
+                if (skipBg != null) skipBg.color = new Color(0.92f, 0.36f, 0.48f, 0.98f);
+            }
+
+            if (instructionText != null)
+            {
+                RectTransform insRt = instructionText.rectTransform;
+                insRt.anchorMin = new Vector2(0.03f, 0.15f);
+                insRt.anchorMax = new Vector2(0.74f, 0.48f);
+                insRt.offsetMin = Vector2.zero;
+                insRt.offsetMax = Vector2.zero;
+                instructionText.resizeTextForBestFit = true;
+                instructionText.resizeTextMinSize = 11;
+                instructionText.resizeTextMaxSize = 18;
             }
         }
 
@@ -319,6 +440,7 @@ namespace JellyBlockBlast.UI
         private void UpdateDynamicTracking(float dt)
         {
             if (overlayRoot == null) return;
+            PositionBannerCleanlyBelowHud(_isLandscape);
 
             float pulse = 0.5f + 0.5f * Mathf.Sin(_animTime * 5.2f);
             Color primaryCol = Color.Lerp(
@@ -513,7 +635,7 @@ namespace JellyBlockBlast.UI
 
             Sprite panelSp = theme != null ? theme.roundedPanelSprite : null;
             Sprite circleSp = theme != null ? theme.circleParticleSprite : null;
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
 
             overlayRoot = GetComponent<RectTransform>();
             if (overlayRoot == null) overlayRoot = gameObject.AddComponent<RectTransform>();

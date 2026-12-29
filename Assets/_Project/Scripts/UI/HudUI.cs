@@ -241,7 +241,7 @@ namespace JellyBlockBlast.UI
 
             if (!_isInitialized)
             {
-                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                Font font = UIFontProvider.DisplayFont;
                 _popupPool = new ObjectPool<FloatingPopupView>(
                     () => FloatingPopupView.CreateInstance(poolRoot, font),
                     poolRoot,
@@ -344,7 +344,7 @@ namespace JellyBlockBlast.UI
             refreshIconImage = EnsureSingleBoosterButtonIcon(refreshButton, refreshIconImage, _refreshIconSprite, _refreshTitleText, refreshCostText);
             hammerIconImage = EnsureSingleBoosterButtonIcon(hammerButton, hammerIconImage, _laserIconSprite, _hammerTitleText, hammerCostText);
 
-            // Make TargetingBanner 100% opaque (alpha = 1.0f, solid fill + crisp cyan border) so buttons underneath never bleed through
+            // Make TargetingBanner 100% opaque warm berry-plum with sunny gold-cyan border so buttons underneath never bleed through
             if (targetingBannerObj != null)
             {
                 Image bannerImg = targetingBannerObj.GetComponent<Image>();
@@ -352,7 +352,7 @@ namespace JellyBlockBlast.UI
                 {
                     bannerImg.sprite = null;
                     bannerImg.type = Image.Type.Simple;
-                    bannerImg.color = new Color(0.06f, 0.13f, 0.27f, 1.00f);
+                    bannerImg.color = new Color(0.22f, 0.16f, 0.40f, 1.00f);
                 }
 
                 Outline bannerOutline = targetingBannerObj.GetComponent<Outline>();
@@ -360,12 +360,22 @@ namespace JellyBlockBlast.UI
                 {
                     bannerOutline = targetingBannerObj.AddComponent<Outline>();
                 }
-                bannerOutline.effectColor = new Color(0.24f, 0.86f, 1.00f, 0.95f);
+                bannerOutline.effectColor = new Color(1.00f, 0.84f, 0.36f, 0.96f);
                 bannerOutline.effectDistance = new Vector2(2f, -2f);
+            }
+
+            if (cancelTargetingButton != null)
+            {
+                Image cancelBg = cancelTargetingButton.GetComponent<Image>();
+                if (cancelBg != null)
+                {
+                    cancelBg.color = new Color(0.94f, 0.34f, 0.44f, 1f);
+                }
             }
 
             if (targetingBannerText != null)
             {
+                UIFontProvider.ApplyToText(targetingBannerText, isDisplay: false);
                 targetingBannerText.resizeTextForBestFit = true;
                 targetingBannerText.resizeTextMinSize = 11;
                 targetingBannerText.resizeTextMaxSize = 19;
@@ -463,6 +473,7 @@ namespace JellyBlockBlast.UI
         private static void SetBestFitText(Text txt, string val, int minSz, int maxSz)
         {
             if (txt == null) return;
+            UIFontProvider.ApplyToText(txt, isDisplay: true);
             txt.text = val;
             txt.resizeTextForBestFit = true;
             txt.resizeTextMinSize = minSz;
@@ -505,7 +516,7 @@ namespace JellyBlockBlast.UI
             if (hudContainer == null) return;
 
             Sprite panelSprite = _theme != null ? _theme.roundedPanelSprite : null;
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
 
             Transform topRow = hudContainer.Find("HudTopRow");
             if (topRow is RectTransform topRt)
@@ -779,15 +790,15 @@ namespace JellyBlockBlast.UI
             {
                 if (isSelected)
                 {
-                    bg.color = new Color(0.25f, 0.82f, 0.98f, 1f);
+                    bg.color = new Color(0.22f, 0.78f, 0.98f, 1f);
                 }
                 else if (affordable)
                 {
-                    bg.color = new Color(0.21f, 0.26f, 0.48f, 0.96f);
+                    bg.color = new Color(0.29f, 0.23f, 0.50f, 0.98f);
                 }
                 else
                 {
-                    bg.color = new Color(0.14f, 0.16f, 0.28f, 0.78f);
+                    bg.color = new Color(0.19f, 0.16f, 0.33f, 0.82f);
                 }
             }
 
@@ -875,10 +886,10 @@ namespace JellyBlockBlast.UI
             if (_comboBadgeBg != null)
             {
                 _comboBadgeBg.color = !active
-                    ? new Color(0.11f, 0.14f, 0.28f, 0.80f)
+                    ? new Color(0.22f, 0.17f, 0.38f, 0.88f)
                     : (combo >= 4
-                        ? new Color(0.14f, 0.28f, 0.44f, 0.96f)
-                        : (combo >= 2 ? new Color(0.24f, 0.21f, 0.44f, 0.96f) : new Color(0.17f, 0.21f, 0.40f, 0.92f)));
+                        ? new Color(0.20f, 0.42f, 0.64f, 0.98f)
+                        : (combo >= 2 ? new Color(0.36f, 0.24f, 0.58f, 0.98f) : new Color(0.26f, 0.21f, 0.48f, 0.94f)));
             }
 
             if (comboBadgeText != null)

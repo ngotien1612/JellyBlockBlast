@@ -16,18 +16,20 @@ MonoBehaviour:
   displayName: Twilight Jelly
   subtitle: Deep indigo twilight glow
   price: 0
+  isRoomBonusReward: 0
+  unlockRequirementLabel: 
   backgroundTopColor: {r: 1, g: 1, b: 1, a: 1}
-  backgroundBottomColor: {r: 0.08, g: 0.09, b: 0.21, a: 1}
+  backgroundBottomColor: {r: 0.14, g: 0.1, b: 0.28, a: 1}
   backgroundSprite: {fileID: 21300000, guid: 6f0425e6e5f637a44965190949d34bad, type: 3}
-  boardFrameColor: {r: 0.18, g: 0.22, b: 0.41, a: 1}
-  boardInnerColor: {r: 0.1, g: 0.13, b: 0.27, a: 1}
-  emptyCellColor: {r: 0.18, g: 0.22, b: 0.4, a: 1}
-  emptyCellBorderColor: {r: 0.28, g: 0.33, b: 0.56, a: 0.9}
+  boardFrameColor: {r: 0.28, g: 0.21, b: 0.48, a: 1}
+  boardInnerColor: {r: 0.16, g: 0.12, b: 0.31, a: 1}
+  emptyCellColor: {r: 0.24, g: 0.19, b: 0.42, a: 1}
+  emptyCellBorderColor: {r: 0.38, g: 0.31, b: 0.62, a: 0.9}
   lineClearHighlightColor: {r: 1, g: 0.9, b: 0.38, a: 0.46}
-  hudCardColor: {r: 0.18, g: 0.22, b: 0.42, a: 0.96}
-  trayPanelColor: {r: 0.14, g: 0.17, b: 0.33, a: 0.94}
-  holdSlotColor: {r: 0.19, g: 0.23, b: 0.44, a: 0.96}
-  holdSlotHighlightColor: {r: 0.28, g: 0.8, b: 0.98, a: 1}
+  hudCardColor: {r: 0.28, g: 0.22, b: 0.49, a: 0.97}
+  trayPanelColor: {r: 0.23, g: 0.18, b: 0.41, a: 0.95}
+  holdSlotColor: {r: 0.28, g: 0.22, b: 0.49, a: 0.97}
+  holdSlotHighlightColor: {r: 0.26, g: 0.82, b: 1, a: 1}
   primaryTextColor: {r: 1, g: 1, b: 1, a: 1}
   goldTextColor: {r: 1, g: 0.84, b: 0.24, a: 1}
   accentTextColor: {r: 0.55, g: 0.86, b: 1, a: 1}

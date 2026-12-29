@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using JellyBlockBlast.Data;
+using JellyBlockBlast.UI;
 
 namespace JellyBlockBlast.Core
 {
@@ -139,18 +140,33 @@ namespace JellyBlockBlast.Core
         {
             if (headerLabel != null)
             {
+                UIFontProvider.ApplyToText(headerLabel, isDisplay: true);
                 headerLabel.text = Loc.Get("hud.hold");
+                headerLabel.color = new Color(1.00f, 0.97f, 0.92f, 0.94f);
                 headerLabel.resizeTextForBestFit = true;
                 headerLabel.resizeTextMinSize = 11;
                 headerLabel.resizeTextMaxSize = 18;
+                EnsureContrastOutline(headerLabel.gameObject);
             }
             if (hintLabel != null)
             {
+                UIFontProvider.ApplyToText(hintLabel, isDisplay: false);
                 hintLabel.text = Loc.Get("hud.drop_here");
+                hintLabel.color = new Color(1.00f, 0.96f, 0.90f, 0.90f);
                 hintLabel.resizeTextForBestFit = true;
                 hintLabel.resizeTextMinSize = 11;
                 hintLabel.resizeTextMaxSize = 17;
+                EnsureContrastOutline(hintLabel.gameObject);
             }
+        }
+
+        private static void EnsureContrastOutline(GameObject textObj)
+        {
+            if (textObj == null) return;
+            Outline ol = textObj.GetComponent<Outline>();
+            if (ol == null) ol = textObj.AddComponent<Outline>();
+            ol.effectColor = new Color(0.09f, 0.05f, 0.16f, 0.78f);
+            ol.effectDistance = new Vector2(1.4f, -1.4f);
         }
 
         public void SetSkin(BlockSkinSO skin)

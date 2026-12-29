@@ -127,7 +127,7 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
             var go = new GameObject("ShareScoreBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(cardRect, false);
             var rt = go.GetComponent<RectTransform>();
@@ -199,8 +199,8 @@ namespace JellyBlockBlast.UI
             if (starsDisplayText != null)
             {
                 starsDisplayText.gameObject.SetActive(true);
-                starsDisplayText.text = starsEarned >= 3 ? "★ ★ ★" : (starsEarned == 2 ? "★ ★ ☆" : "★ ☆ ☆");
-                starsDisplayText.color = new Color(1.0f, 0.85f, 0.20f, 1f);
+                starsDisplayText.text = Loc.Format("result.stars_fmt", starsEarned);
+                starsDisplayText.color = new Color(1.0f, 0.85f, 0.22f, 1f);
             }
             if (scoreValueText != null)
             {
@@ -236,8 +236,8 @@ namespace JellyBlockBlast.UI
             if (starsDisplayText != null)
             {
                 starsDisplayText.gameObject.SetActive(true);
-                starsDisplayText.text = "☆ ☆ ☆";
-                starsDisplayText.color = new Color(0.50f, 0.55f, 0.72f, 0.75f);
+                starsDisplayText.text = Loc.Format("result.stars_fmt", 0);
+                starsDisplayText.color = new Color(0.66f, 0.64f, 0.82f, 0.82f);
             }
             if (scoreValueText != null)
             {
@@ -287,7 +287,7 @@ namespace JellyBlockBlast.UI
             if (starsDisplayText != null)
             {
                 starsDisplayText.gameObject.SetActive(true);
-                starsDisplayText.text = firstCompletionToday ? $"✓  +{bonusStars} ★" : Loc.Get("menu.daily_done");
+                starsDisplayText.text = firstCompletionToday ? Loc.Format("result.bonus_stars_fmt", bonusStars) : Loc.Get("menu.daily_done");
                 starsDisplayText.color = new Color(0.42f, 0.96f, 0.64f, 1f);
             }
             if (scoreValueText != null)
@@ -297,7 +297,7 @@ namespace JellyBlockBlast.UI
             if (rewardValueText != null)
             {
                 rewardValueText.text = firstCompletionToday
-                    ? $"{Loc.Format("result.gold_fmt", goldReward.ToString("N0"))}  •  +{bonusStars} ★"
+                    ? $"{Loc.Format("result.gold_fmt", goldReward.ToString("N0"))}  •  {Loc.Format("result.bonus_stars_fmt", bonusStars)}"
                     : Loc.Get("result.daily_claimed");
             }
             if (primaryButtonLabel != null)

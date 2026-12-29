@@ -151,7 +151,7 @@ namespace JellyBlockBlast.UI
                 reviveButtonLabel.text = canAfford
                     ? Loc.Format("revive.btn_fmt", _cost)
                     : Loc.Format("revive.need_gold_fmt", _cost, _currentGold);
-                reviveButtonLabel.color = canAfford ? new Color(0.04f, 0.14f, 0.08f, 1f) : new Color(0.76f, 0.80f, 0.92f, 0.88f);
+                reviveButtonLabel.color = canAfford ? Color.white : new Color(0.80f, 0.82f, 0.94f, 0.88f);
             }
         }
 
@@ -172,7 +172,8 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font displayFont = UIFontProvider.DisplayFont;
+            Font bodyFont = UIFontProvider.BodyFont;
             Sprite panelSp = theme != null ? theme.roundedPanelSprite : null;
 
             rootPanel = gameObject;
@@ -185,9 +186,9 @@ namespace JellyBlockBlast.UI
 
             var dimImg = GetComponent<Image>();
             if (dimImg == null) dimImg = gameObject.AddComponent<Image>();
-            dimImg.color = new Color(0.03f, 0.04f, 0.11f, 0.78f);
+            dimImg.color = new Color(0.06f, 0.04f, 0.14f, 0.76f);
 
-            var cardGo = new GameObject("ReviveCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var cardGo = new GameObject("ReviveCard", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Shadow));
             cardGo.transform.SetParent(rootRt, false);
             cardRect = cardGo.GetComponent<RectTransform>();
             cardRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -198,24 +199,27 @@ namespace JellyBlockBlast.UI
             var cardBg = cardGo.GetComponent<Image>();
             cardBg.sprite = panelSp;
             cardBg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-            cardBg.color = new Color(0.11f, 0.15f, 0.30f, 0.99f);
+            cardBg.color = new Color(0.22f, 0.17f, 0.40f, 0.99f);
             var cardOl = cardGo.GetComponent<Outline>();
-            cardOl.effectColor = new Color(0.28f, 0.88f, 1.00f, 0.85f);
+            cardOl.effectColor = new Color(1.00f, 0.84f, 0.40f, 0.92f);
             cardOl.effectDistance = new Vector2(2f, -2f);
+            var cardSh = cardGo.GetComponent<Shadow>();
+            cardSh.effectColor = new Color(0.06f, 0.03f, 0.14f, 0.55f);
+            cardSh.effectDistance = new Vector2(0f, -6f);
 
-            titleText = CreateLabel(cardRect, "Title", "SECOND CHANCE?", font, 32, new Color(1.0f, 0.88f, 0.30f, 1f),
+            titleText = CreateLabel(cardRect, "Title", "SECOND CHANCE?", displayFont, 32, new Color(1.0f, 0.88f, 0.32f, 1f),
                 new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.92f));
-            subtitleText = CreateLabel(cardRect, "Subtitle", "Clear the center 4x4 + fresh 3 pieces!", font, 20, new Color(0.88f, 0.94f, 1.0f, 0.96f),
+            subtitleText = CreateLabel(cardRect, "Subtitle", "Clear the center 4x4 + fresh 3 pieces!", bodyFont, 20, new Color(0.95f, 0.96f, 1.0f, 0.98f),
                 new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.73f));
-            goldBalanceText = CreateLabel(cardRect, "GoldText", "100 GOLD", font, 20, new Color(1.0f, 0.84f, 0.24f, 1f),
+            goldBalanceText = CreateLabel(cardRect, "GoldText", "100 GOLD", displayFont, 20, new Color(1.0f, 0.86f, 0.28f, 1f),
                 new Vector2(0.20f, 0.44f), new Vector2(0.80f, 0.55f));
 
-            reviveButton = CreateActionBtn(cardRect, "ReviveBtn", "REVIVE (60 G)", font, panelSp,
-                new Color(0.18f, 0.80f, 0.46f, 1f), new Color(0.04f, 0.14f, 0.08f, 1f),
+            reviveButton = CreateActionBtn(cardRect, "ReviveBtn", "REVIVE (60 G)", displayFont, panelSp,
+                new Color(0.18f, 0.80f, 0.46f, 1f), Color.white,
                 new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.41f), out reviveButtonBg, out reviveButtonLabel);
 
-            declineButton = CreateActionBtn(cardRect, "DeclineBtn", "NO THANKS", font, panelSp,
-                new Color(0.26f, 0.28f, 0.44f, 0.95f), new Color(0.86f, 0.90f, 0.98f, 1f),
+            declineButton = CreateActionBtn(cardRect, "DeclineBtn", "NO THANKS", displayFont, panelSp,
+                new Color(0.34f, 0.28f, 0.54f, 0.96f), new Color(0.92f, 0.94f, 1.0f, 1f),
                 new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.20f), out _, out declineButtonLabel);
         }
 
@@ -235,6 +239,7 @@ namespace JellyBlockBlast.UI
             txt.resizeTextForBestFit = true;
             txt.resizeTextMinSize = 12;
             txt.resizeTextMaxSize = maxSize;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.alignment = TextAnchor.MiddleCenter;
             txt.color = color;
             txt.text = text;

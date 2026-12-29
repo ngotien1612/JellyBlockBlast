@@ -292,9 +292,9 @@ namespace JellyBlockBlast.Core
                     badgeRt.anchorMax = new Vector2(0.98f, 0.44f);
                     badgeRt.offsetMin = Vector2.zero;
                     badgeRt.offsetMax = Vector2.zero;
-                    CountdownBadgeImage.color = new Color(0.84f, 0.12f, 0.42f, 0.98f);
-                    CountdownText.text = $"♥{bossHp}";
-                    CountdownText.color = new Color(1.00f, 0.94f, 0.35f, 1f);
+                    CountdownBadgeImage.color = new Color(0.88f, 0.16f, 0.44f, 0.98f);
+                    CountdownText.text = $"HP {bossHp}";
+                    CountdownText.color = new Color(1.00f, 0.95f, 0.42f, 1f);
                 }
                 else if (isBomb)
                 {
@@ -584,8 +584,9 @@ namespace JellyBlockBlast.Core
             visual.CountdownText.fontStyle = FontStyle.Bold;
             visual.CountdownText.fontSize = 30;
             visual.CountdownText.resizeTextForBestFit = true;
-            visual.CountdownText.resizeTextMinSize = 14;
+            visual.CountdownText.resizeTextMinSize = 11;
             visual.CountdownText.resizeTextMaxSize = 32;
+            visual.CountdownText.verticalOverflow = VerticalWrapMode.Overflow;
             visual.CountdownText.alignment = TextAnchor.MiddleCenter;
             visual.CountdownText.raycastTarget = false;
             cdGo.SetActive(false);

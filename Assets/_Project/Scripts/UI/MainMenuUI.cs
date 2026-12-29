@@ -75,6 +75,8 @@ namespace JellyBlockBlast.UI
         private Text _closeLvlSelectLabel;
         private Text _prevPageLabel;
         private Text _nextPageLabel;
+        private Text _goldCapLabel;
+        private Text _starsCapLabel;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
         public bool IsLevelSelectOpen => levelSelectOverlay != null && levelSelectOverlay.activeSelf;
@@ -207,11 +209,23 @@ namespace JellyBlockBlast.UI
             }
             if (questsChestButton == null && rootPanel != null)
             {
-                Transform qTr = rootPanel.transform.Find("MenuCard/QuestsChestBtn");
+                Transform qTr = rootPanel.transform.Find("MenuCenterCard/MenuButtons/MetaRow/QuestsChestBtn")
+                    ?? rootPanel.transform.Find("MenuCard/QuestsChestBtn");
+                if (qTr == null && decorRoomButton != null && decorRoomButton.transform.parent != null)
+                {
+                    GameObject cloned = Instantiate(decorRoomButton.gameObject, decorRoomButton.transform.parent, false);
+                    cloned.name = "QuestsChestBtn";
+                    cloned.transform.SetSiblingIndex(decorRoomButton.transform.GetSiblingIndex() + 1);
+                    Transform oldBadge = cloned.transform.Find("DecorBadge") ?? cloned.transform.Find("Badge");
+                    if (oldBadge != null) oldBadge.name = "QuestsBadge";
+                    Image qImg = cloned.GetComponent<Image>();
+                    if (qImg != null) qImg.color = new Color(0.98f, 0.66f, 0.15f, 1f);
+                    qTr = cloned.transform;
+                }
                 if (qTr != null)
                 {
                     questsChestButton = qTr.GetComponent<Button>();
-                    questsChestBadge = qTr.Find("QuestsBadge")?.gameObject;
+                    questsChestBadge = (qTr.Find("QuestsBadge") ?? qTr.Find("DecorBadge") ?? qTr.Find("Badge"))?.gameObject;
                 }
             }
             if (questsChestButton != null)
@@ -327,8 +341,13 @@ namespace JellyBlockBlast.UI
             if (dailyCompletedBadge != null) _dailyDoneBadgeLabel = dailyCompletedBadge.GetComponentInChildren<Text>(true);
             if (levelSelectCardRect != null)
             {
-                Transform titleTr = levelSelectCardRect.Find("Title") ?? levelSelectCardRect.Find("HeaderTitle");
+                Transform titleTr = levelSelectCardRect.Find("Header") ?? levelSelectCardRect.Find("Title") ?? levelSelectCardRect.Find("HeaderTitle");
                 if (titleTr != null) _lvlSelectTitleLabel = titleTr.GetComponent<Text>();
+            }
+            if (rootPanel != null)
+            {
+                _goldCapLabel = rootPanel.transform.Find("MenuCenterCard/BalanceRow/GoldPill/Caption")?.GetComponent<Text>();
+                _starsCapLabel = rootPanel.transform.Find("MenuCenterCard/BalanceRow/StarsPill/Caption")?.GetComponent<Text>();
             }
         }
 
@@ -345,6 +364,8 @@ namespace JellyBlockBlast.UI
         {
             ResolveStaticLabels();
             if (subtitleText != null) subtitleText.text = Loc.Get("menu.subtitle");
+            if (_goldCapLabel != null) _goldCapLabel.text = Loc.Get("menu.gold");
+            if (_starsCapLabel != null) _starsCapLabel.text = Loc.Get("menu.stars");
             ApplyBestFitText(_selectLevelBtnLabel, Loc.Get("menu.levels"), 11, 18);
             ApplyBestFitText(_endlessBtnLabel, Loc.Get("menu.endless"), 12, 22);
             ApplyBestFitText(_gravityBtnLabel, Loc.Get("menu.gravity"), 12, 22);
@@ -463,7 +484,7 @@ namespace JellyBlockBlast.UI
             }
             if (starsText != null)
             {
-                starsText.text = $"★ {saveManager.AvailableStars}";
+                starsText.text = saveManager.AvailableStars.ToString("N0");
             }
             if (decorRoomBadge != null)
             {
@@ -548,22 +569,22 @@ namespace JellyBlockBlast.UI
                     if (!unlocked)
                     {
                         levelButtonBgs[i].color = isBoss
-                            ? new Color(0.22f, 0.14f, 0.32f, 0.80f)
-                            : new Color(0.14f, 0.16f, 0.28f, 0.72f);
+                            ? new Color(0.28f, 0.18f, 0.40f, 0.84f)
+                            : new Color(0.21f, 0.17f, 0.35f, 0.78f);
                     }
                     else if (lvlNum == _highestUnlocked)
                     {
                         levelButtonBgs[i].color = isBoss
-                            ? new Color(0.72f, 0.24f, 0.78f, 1f)
-                            : new Color(0.24f, 0.62f, 0.96f, 1f);
+                            ? new Color(0.84f, 0.32f, 0.72f, 1f)
+                            : new Color(0.18f, 0.76f, 0.48f, 1f);
                     }
                     else if (isBoss)
                     {
-                        levelButtonBgs[i].color = new Color(0.40f, 0.20f, 0.56f, 0.98f);
+                        levelButtonBgs[i].color = new Color(0.52f, 0.28f, 0.72f, 0.98f);
                     }
                     else
                     {
-                        levelButtonBgs[i].color = new Color(0.22f, 0.28f, 0.54f, 0.98f);
+                        levelButtonBgs[i].color = new Color(0.30f, 0.26f, 0.56f, 0.98f);
                     }
                 }
 
@@ -581,20 +602,20 @@ namespace JellyBlockBlast.UI
                     {
                         levelStarTexts[i].text = isBoss ? Loc.Get("lvlselect.boss") : Loc.Get("lvlselect.locked");
                         levelStarTexts[i].color = isBoss
-                            ? new Color(0.95f, 0.62f, 0.34f, 0.82f)
-                            : new Color(0.48f, 0.52f, 0.68f, 0.65f);
+                            ? new Color(1.00f, 0.70f, 0.40f, 0.88f)
+                            : new Color(0.62f, 0.58f, 0.78f, 0.72f);
                     }
                     else if (stars > 0)
                     {
-                        levelStarTexts[i].text = stars == 3 ? "★★★" : (stars == 2 ? "★★☆" : "★☆☆");
-                        levelStarTexts[i].color = new Color(1.0f, 0.84f, 0.22f, 1f);
+                        levelStarTexts[i].text = Loc.Format("lvlselect.stars_fmt", stars);
+                        levelStarTexts[i].color = new Color(1.0f, 0.86f, 0.26f, 1f);
                     }
                     else
                     {
-                        levelStarTexts[i].text = isBoss ? Loc.Get("lvlselect.boss") : "☆☆☆";
+                        levelStarTexts[i].text = isBoss ? Loc.Get("lvlselect.boss") : Loc.Get("lvlselect.zero_stars");
                         levelStarTexts[i].color = isBoss
-                            ? new Color(1.0f, 0.74f, 0.32f, 1f)
-                            : new Color(0.66f, 0.74f, 0.92f, 0.75f);
+                            ? new Color(1.0f, 0.78f, 0.36f, 1f)
+                            : new Color(0.76f, 0.80f, 0.96f, 0.82f);
                     }
                 }
             }

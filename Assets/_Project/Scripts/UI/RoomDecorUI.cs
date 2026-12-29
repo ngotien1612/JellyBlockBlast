@@ -289,7 +289,7 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
             var barGo = new GameObject("RoomNavBar", typeof(RectTransform));
             barGo.transform.SetParent(cardRect, false);
             var barRt = barGo.GetComponent<RectTransform>();

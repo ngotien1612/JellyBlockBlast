@@ -32,13 +32,16 @@ namespace JellyBlockBlast.Gameplay
         public int FreeHammersLeft { get; private set; }
         public BoosterTargetingMode ActiveMode { get; private set; } = BoosterTargetingMode.None;
         public bool IsShowingFirstTimeTip { get; private set; }
+        public HammerBoardTarget HammerOverlay => hammerOverlay;
+
+        [Header("Board Targeting Overlay")]
+        [SerializeField] private HammerBoardTarget hammerOverlay;
 
         private SaveManager _save;
         private BlockSpawner _spawner;
         private HoldSlotManager _holdSlot;
         private GridManager _grid;
         private Camera _uiCamera;
-        private HammerBoardTarget _hammerOverlay;
 
         public event Action OnBoostersChanged;
         public event Action<BoosterTargetingMode> OnTargetingModeChanged;
@@ -49,7 +52,7 @@ namespace JellyBlockBlast.Gameplay
 
         public void SetHammerOverlay(HammerBoardTarget overlay)
         {
-            _hammerOverlay = overlay;
+            hammerOverlay = overlay;
         }
 
         public void Initialize(SaveManager save, BlockSpawner spawner, HoldSlotManager holdSlot, GridManager grid, Camera uiCamera)
@@ -60,9 +63,13 @@ namespace JellyBlockBlast.Gameplay
             _grid = grid;
             _uiCamera = uiCamera;
 
-            if (_hammerOverlay != null)
+            EnsureHammerOverlayResolved();
+
+            if (hammerOverlay != null)
             {
-                _hammerOverlay.OnBoardHovered = screenPos =>
+                hammerOverlay.EnsureSubtleRaycastSurface();
+
+                hammerOverlay.OnBoardHovered = screenPos =>
                 {
                     if (ActiveMode != BoosterTargetingMode.Hammer || _grid == null)
                     {
@@ -75,7 +82,7 @@ namespace JellyBlockBlast.Gameplay
                     }
                 };
 
-                _hammerOverlay.OnBoardTapped = screenPos =>
+                hammerOverlay.OnBoardTapped = screenPos =>
                 {
                     if (ActiveMode != BoosterTargetingMode.Hammer || _grid == null)
                     {
@@ -87,10 +94,28 @@ namespace JellyBlockBlast.Gameplay
                         OnHammerCellSelected?.Invoke(col, row);
                     }
                 };
-                _hammerOverlay.gameObject.SetActive(false);
+                hammerOverlay.gameObject.SetActive(false);
             }
 
             ResetRunBoosters();
+        }
+
+        private void EnsureHammerOverlayResolved()
+        {
+            if (hammerOverlay != null)
+            {
+                return;
+            }
+
+            if (_grid != null && _grid.GridAreaRect != null)
+            {
+                hammerOverlay = _grid.GridAreaRect.GetComponentInChildren<HammerBoardTarget>(true);
+            }
+
+            if (hammerOverlay == null)
+            {
+                hammerOverlay = FindAnyObjectByType<HammerBoardTarget>(FindObjectsInactive.Include);
+            }
         }
 
         public void ResetRunBoosters()
@@ -261,9 +286,15 @@ namespace JellyBlockBlast.Gameplay
             _holdSlot?.SetRotateHighlight(mode == BoosterTargetingMode.Rotate);
 
             bool laserActive = mode == BoosterTargetingMode.Hammer;
-            if (_hammerOverlay != null)
+            EnsureHammerOverlayResolved();
+            if (hammerOverlay != null)
             {
-                _hammerOverlay.gameObject.SetActive(laserActive);
+                if (laserActive)
+                {
+                    hammerOverlay.EnsureSubtleRaycastSurface();
+                    hammerOverlay.transform.SetAsLastSibling();
+                }
+                hammerOverlay.gameObject.SetActive(laserActive);
             }
 
             if (laserActive && _grid != null)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using JellyBlockBlast.Data;
+using JellyBlockBlast.UI;
 
 namespace JellyBlockBlast.Core
 {
@@ -67,6 +68,14 @@ namespace JellyBlockBlast.Core
         private readonly List<Vector2Int> _bossHopCandidates = new List<Vector2Int>(4);
 
         private RectTransform _jellyConnectorsLayer;
+        private Canvas _cachedCanvas;
+        private Image _laserRowOuterBeam;
+        private Image _laserRowCoreBeam;
+        private Image _laserColOuterBeam;
+        private Image _laserColCoreBeam;
+        private RectTransform _laserCrosshairRect;
+        private Image _laserCrosshairFill;
+        private readonly Image[] _laserCrosshairEdges = new Image[4];
         private ObstacleSpriteSet _obstacleSprites;
         private readonly List<Texture2D> _proceduralTextures = new List<Texture2D>(8);
         private readonly List<Sprite> _proceduralSprites = new List<Sprite>(8);
@@ -143,7 +152,7 @@ namespace JellyBlockBlast.Core
             }
 
             Sprite badgeSprite = _theme != null ? _theme.circleParticleSprite : null;
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
             _cellVisualPool = new ObjectPool<BlockCellVisual>(
                 () => BlockCellVisual.CreateInstance(poolRoot, badgeSprite, font),
                 poolRoot,
@@ -178,6 +187,13 @@ namespace JellyBlockBlast.Core
             {
                 _ghostImages[i] = CreateOverlayImage(ghostPreviewLayer, $"GhostCell_{i}");
             }
+
+            // Dedicated sleek Cross Laser '+' beams (76% outer glow + 26% bright core) & target crosshair frame
+            _laserRowOuterBeam = CreateOverlayImage(lineHighlightLayer, "LaserRowOuterBeam");
+            _laserColOuterBeam = CreateOverlayImage(lineHighlightLayer, "LaserColOuterBeam");
+            _laserRowCoreBeam = CreateOverlayImage(lineHighlightLayer, "LaserRowCoreBeam");
+            _laserColCoreBeam = CreateOverlayImage(lineHighlightLayer, "LaserColCoreBeam");
+            BuildLaserCrosshairVisual(ghostPreviewLayer != null ? ghostPreviewLayer : lineHighlightLayer);
 
             // Pooled Jelly Merge connectors layer directly behind BlocksLayer (zero runtime allocation)
             var connGo = new GameObject("JellyConnectorsLayer", typeof(RectTransform));
@@ -226,6 +242,42 @@ namespace JellyBlockBlast.Core
             var img = go.GetComponent<Image>();
             img.raycastTarget = false;
             go.SetActive(false);
+            return img;
+        }
+
+        private void BuildLaserCrosshairVisual(Transform parent)
+        {
+            var go = new GameObject("LaserCrosshairTarget", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            _laserCrosshairRect = go.GetComponent<RectTransform>();
+            _laserCrosshairRect.anchorMin = new Vector2(0.5f, 0.5f);
+            _laserCrosshairRect.anchorMax = new Vector2(0.5f, 0.5f);
+            _laserCrosshairRect.pivot = new Vector2(0.5f, 0.5f);
+
+            _laserCrosshairFill = go.GetComponent<Image>();
+            _laserCrosshairFill.raycastTarget = false;
+            _laserCrosshairFill.color = new Color(0.32f, 0.96f, 1.00f, 0.24f);
+
+            const float edgeThick = 4.5f;
+            _laserCrosshairEdges[0] = CreateCrosshairEdge(_laserCrosshairRect, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -edgeThick), Vector2.zero);
+            _laserCrosshairEdges[1] = CreateCrosshairEdge(_laserCrosshairRect, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, edgeThick));
+            _laserCrosshairEdges[2] = CreateCrosshairEdge(_laserCrosshairRect, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(edgeThick, 0f));
+            _laserCrosshairEdges[3] = CreateCrosshairEdge(_laserCrosshairRect, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-edgeThick, 0f), Vector2.zero);
+            go.SetActive(false);
+        }
+
+        private static Image CreateCrosshairEdge(Transform parent, string name, Vector2 minA, Vector2 maxA, Vector2 offMin, Vector2 offMax)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = offMin;
+            rt.offsetMax = offMax;
+            var img = go.GetComponent<Image>();
+            img.color = Color.white;
+            img.raycastTarget = false;
             return img;
         }
 
@@ -366,6 +418,11 @@ namespace JellyBlockBlast.Core
                 {
                     _ghostImages[i].rectTransform.sizeDelta = new Vector2(CellSize, CellSize);
                 }
+            }
+
+            if (_isLaserPreviewActive && IsInBounds(_laserPreviewCol, _laserPreviewRow))
+            {
+                PositionCrossLaserBeams(_laserPreviewCol, _laserPreviewRow);
             }
 
             // Layout Jelly Merge bridge connectors seamlessly between adjacent cells
@@ -605,32 +662,45 @@ namespace JellyBlockBlast.Core
 
             if (_isLaserPreviewActive && IsInBounds(_laserPreviewCol, _laserPreviewRow))
             {
-                Color beamCol = Color.Lerp(
-                    new Color(0.20f, 0.90f, 1.00f, 0.34f),
-                    new Color(1.00f, 0.76f, 0.22f, 0.62f),
+                Color outerCol = Color.Lerp(
+                    new Color(0.18f, 0.90f, 1.00f, 0.34f),
+                    new Color(0.32f, 0.96f, 1.00f, 0.48f),
+                    pulse);
+                Color coreCol = Color.Lerp(
+                    new Color(0.88f, 0.99f, 1.00f, 0.80f),
+                    new Color(1.00f, 0.92f, 0.48f, 0.96f),
                     pulse);
 
-                if (_rowHighlights[_laserPreviewRow] != null)
+                if (_laserRowOuterBeam != null) _laserRowOuterBeam.color = outerCol;
+                if (_laserColOuterBeam != null) _laserColOuterBeam.color = outerCol;
+                if (_laserRowCoreBeam != null) _laserRowCoreBeam.color = coreCol;
+                if (_laserColCoreBeam != null) _laserColCoreBeam.color = coreCol;
+
+                if (_laserCrosshairRect != null)
                 {
-                    _rowHighlights[_laserPreviewRow].color = beamCol;
-                }
-                if (_colHighlights[_laserPreviewCol] != null)
-                {
-                    _colHighlights[_laserPreviewCol].color = beamCol;
-                }
-                if (_ghostImages[0] != null)
-                {
-                    _ghostImages[0].color = Color.Lerp(
-                        new Color(0.32f, 0.96f, 1.00f, 0.68f),
-                        new Color(1.00f, 0.92f, 0.38f, 0.94f),
+                    float s = CellSize * Mathf.Lerp(1.03f, 1.11f, pulse);
+                    _laserCrosshairRect.sizeDelta = new Vector2(s, s);
+                    if (_laserCrosshairFill != null)
+                    {
+                        _laserCrosshairFill.color = Color.Lerp(
+                            new Color(0.28f, 0.95f, 1.00f, 0.22f),
+                            new Color(1.00f, 0.88f, 0.32f, 0.38f),
+                            pulse);
+                    }
+                    Color rimCol = Color.Lerp(
+                        new Color(0.70f, 0.98f, 1.00f, 0.96f),
+                        new Color(1.00f, 0.88f, 0.32f, 1.00f),
                         pulse);
-                    float s = CellSize * Mathf.Lerp(1.00f, 1.10f, pulse);
-                    _ghostImages[0].rectTransform.sizeDelta = new Vector2(s, s);
+                    for (int e = 0; e < _laserCrosshairEdges.Length; e++)
+                    {
+                        if (_laserCrosshairEdges[e] != null) _laserCrosshairEdges[e].color = rimCol;
+                    }
                 }
+
                 if (boardFrameImage != null)
                 {
                     Color baseFrame = _theme != null ? _theme.boardFrameColor : new Color(0.22f, 0.26f, 0.45f, 1f);
-                    boardFrameImage.color = Color.Lerp(baseFrame, new Color(0.24f, 0.90f, 1.00f, 1f), 0.38f + 0.28f * pulse);
+                    boardFrameImage.color = Color.Lerp(baseFrame, new Color(0.28f, 0.92f, 1.00f, 1f), 0.36f + 0.26f * pulse);
                 }
             }
             else if (_isHintPreviewActive && _hintPiece != null && _hintPiece.Shape != null)
@@ -1001,21 +1071,49 @@ namespace JellyBlockBlast.Core
             _laserPreviewCol = col;
             _laserPreviewRow = row;
 
-            if (_rowHighlights[row] != null)
-            {
-                _rowHighlights[row].gameObject.SetActive(true);
-            }
-            if (_colHighlights[col] != null)
-            {
-                _colHighlights[col].gameObject.SetActive(true);
-            }
-            if (_ghostImages[0] != null)
-            {
-                _ghostImages[0].rectTransform.anchoredPosition = GetCellLocalPosition(col, row);
-                _ghostImages[0].gameObject.SetActive(true);
-            }
+            PositionCrossLaserBeams(col, row);
+
+            if (_laserRowOuterBeam != null) _laserRowOuterBeam.gameObject.SetActive(true);
+            if (_laserColOuterBeam != null) _laserColOuterBeam.gameObject.SetActive(true);
+            if (_laserRowCoreBeam != null) _laserRowCoreBeam.gameObject.SetActive(true);
+            if (_laserColCoreBeam != null) _laserColCoreBeam.gameObject.SetActive(true);
+            if (_laserCrosshairRect != null) _laserCrosshairRect.gameObject.SetActive(true);
 
             TickOverlayPreviewPulse();
+        }
+
+        private void PositionCrossLaserBeams(int col, int row)
+        {
+            float span = GridSize * CellSize + (GridSize - 1) * CellGap + CellGap * 0.4f;
+            float outerThick = CellSize * 0.76f;
+            float coreThick = CellSize * 0.24f;
+            Vector2 cellPos = GetCellLocalPosition(col, row);
+
+            if (_laserRowOuterBeam != null)
+            {
+                _laserRowOuterBeam.rectTransform.anchoredPosition = new Vector2(0f, cellPos.y);
+                _laserRowOuterBeam.rectTransform.sizeDelta = new Vector2(span, outerThick);
+            }
+            if (_laserColOuterBeam != null)
+            {
+                _laserColOuterBeam.rectTransform.anchoredPosition = new Vector2(cellPos.x, 0f);
+                _laserColOuterBeam.rectTransform.sizeDelta = new Vector2(outerThick, span);
+            }
+            if (_laserRowCoreBeam != null)
+            {
+                _laserRowCoreBeam.rectTransform.anchoredPosition = new Vector2(0f, cellPos.y);
+                _laserRowCoreBeam.rectTransform.sizeDelta = new Vector2(span, coreThick);
+            }
+            if (_laserColCoreBeam != null)
+            {
+                _laserColCoreBeam.rectTransform.anchoredPosition = new Vector2(cellPos.x, 0f);
+                _laserColCoreBeam.rectTransform.sizeDelta = new Vector2(coreThick, span);
+            }
+            if (_laserCrosshairRect != null)
+            {
+                _laserCrosshairRect.anchoredPosition = cellPos;
+                _laserCrosshairRect.sizeDelta = new Vector2(CellSize * 1.06f, CellSize * 1.06f);
+            }
         }
 
         public void ClearCrossLaserPreview()
@@ -1028,6 +1126,12 @@ namespace JellyBlockBlast.Core
             _isLaserPreviewActive = false;
             _laserPreviewCol = -1;
             _laserPreviewRow = -1;
+
+            if (_laserRowOuterBeam != null) _laserRowOuterBeam.gameObject.SetActive(false);
+            if (_laserColOuterBeam != null) _laserColOuterBeam.gameObject.SetActive(false);
+            if (_laserRowCoreBeam != null) _laserRowCoreBeam.gameObject.SetActive(false);
+            if (_laserColCoreBeam != null) _laserColCoreBeam.gameObject.SetActive(false);
+            if (_laserCrosshairRect != null) _laserCrosshairRect.gameObject.SetActive(false);
 
             if (boardFrameImage != null && _theme != null)
             {
@@ -1650,7 +1754,16 @@ namespace JellyBlockBlast.Core
                 return false;
             }
 
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(gridAreaRect, screenPosition, uiCamera, out Vector2 localPt))
+            if (_cachedCanvas == null)
+            {
+                _cachedCanvas = gridAreaRect.GetComponentInParent<Canvas>();
+            }
+
+            Camera effectiveCam = (_cachedCanvas != null && _cachedCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                ? null
+                : (uiCamera != null ? uiCamera : (_cachedCanvas != null ? _cachedCanvas.worldCamera : null));
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(gridAreaRect, screenPosition, effectiveCam, out Vector2 localPt))
             {
                 return false;
             }

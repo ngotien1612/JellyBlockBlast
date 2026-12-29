@@ -128,7 +128,7 @@ namespace JellyBlockBlast.UI
                 }
                 else
                 {
-                    Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    Font font = UIFontProvider.DisplayFont;
                     Sprite panelSp = theme != null ? theme.roundedPanelSprite : null;
                     var go = new GameObject("ShareScoreBtn", typeof(RectTransform), typeof(Image), typeof(Button));
                     go.transform.SetParent(cardRect, false);

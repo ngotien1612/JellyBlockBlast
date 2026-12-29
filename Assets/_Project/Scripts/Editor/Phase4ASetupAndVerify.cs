@@ -20,7 +20,7 @@ namespace JellyBlockBlast.EditorTools
         public static void WireFeverUiInScene()
         {
             var scene = EditorSceneManager.OpenScene(ScenePath);
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UIFontProvider.DisplayFont;
             var theme = AssetDatabase.LoadAssetAtPath<BoardThemeSO>("Assets/_Project/ScriptableObjects/Themes/DefaultTheme.asset");
             Sprite panelSprite = theme != null ? theme.roundedPanelSprite : null;
 

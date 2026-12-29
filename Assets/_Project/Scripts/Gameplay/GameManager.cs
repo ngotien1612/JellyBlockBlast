@@ -264,6 +264,7 @@ namespace JellyBlockBlast.Gameplay
                 {
                     if (_isGameOver || _inMainMenu || _isGravityCascading) return;
                     ClearIdleAutoHint();
+                    tutorialUI?.NotifyBoosterActivated();
                     audioManager?.PlayBoosterClick();
                     boosterManager.OnRotateButtonClicked();
                 },
@@ -271,6 +272,7 @@ namespace JellyBlockBlast.Gameplay
                 {
                     if (_isGameOver || _inMainMenu || _isGravityCascading) return;
                     ClearIdleAutoHint();
+                    tutorialUI?.NotifyBoosterActivated();
                     audioManager?.PlayBoosterClick();
                     boosterManager.TryExecuteRefresh(_score, comboSystem.CurrentCombo);
                 },
@@ -278,6 +280,7 @@ namespace JellyBlockBlast.Gameplay
                 {
                     if (_isGameOver || _inMainMenu || _isGravityCascading) return;
                     ClearIdleAutoHint();
+                    tutorialUI?.NotifyBoosterActivated();
                     audioManager?.PlayBoosterClick();
                     boosterManager.OnHammerButtonClicked();
                 },
@@ -1574,6 +1577,10 @@ namespace JellyBlockBlast.Gameplay
         private void HandleBoosterTargetingChanged(BoosterTargetingMode mode)
         {
             ClearIdleAutoHint();
+            if (mode != BoosterTargetingMode.None)
+            {
+                tutorialUI?.NotifyBoosterActivated();
+            }
             hudUI?.SetTargetingMode(mode, boosterManager != null && boosterManager.IsShowingFirstTimeTip);
         }
 

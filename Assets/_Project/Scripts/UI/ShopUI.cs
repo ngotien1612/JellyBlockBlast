@@ -357,10 +357,11 @@ namespace JellyBlockBlast.UI
         {
             if (!unlocked && theme.isRoomBonusReward)
             {
-                if (cardActionButtons[idx] != null) cardActionButtons[idx].interactable = false;
-                cardActionButtonBgs[idx].color = new Color(0.42f, 0.28f, 0.64f, 0.92f);
+                SetButtonInteractiveKeepBrightness(cardActionButtons[idx], false);
+                cardActionButtonBgs[idx].color = new Color(0.46f, 0.30f, 0.68f, 0.96f);
                 cardActionButtonTexts[idx].text = string.IsNullOrEmpty(theme.unlockRequirementLabel) ? Loc.Get("shop.room_bonus") : theme.unlockRequirementLabel;
-                cardActionButtonTexts[idx].color = new Color(0.96f, 0.88f, 1.0f, 1f);
+                cardActionButtonTexts[idx].color = Color.white;
+                SetLabelOutlineEnabled(cardActionButtonTexts[idx], true);
                 return;
             }
 
@@ -369,35 +370,52 @@ namespace JellyBlockBlast.UI
 
         private void ConfigureActionButton(int idx, bool unlocked, bool equipped, bool affordable, int price)
         {
-            if (cardActionButtons[idx] != null)
-            {
-                cardActionButtons[idx].interactable = !equipped;
-            }
+            SetButtonInteractiveKeepBrightness(cardActionButtons[idx], !equipped);
 
             if (equipped)
             {
-                cardActionButtonBgs[idx].color = new Color(0.20f, 0.78f, 0.46f, 1f);
+                cardActionButtonBgs[idx].color = new Color(0.18f, 0.78f, 0.45f, 1f);
                 cardActionButtonTexts[idx].text = Loc.Get("shop.equipped");
-                cardActionButtonTexts[idx].color = new Color(0.05f, 0.16f, 0.09f, 1f);
+                cardActionButtonTexts[idx].color = Color.white;
+                SetLabelOutlineEnabled(cardActionButtonTexts[idx], true);
             }
             else if (unlocked)
             {
-                cardActionButtonBgs[idx].color = new Color(0.26f, 0.62f, 0.98f, 1f);
+                cardActionButtonBgs[idx].color = new Color(0.24f, 0.64f, 0.98f, 1f);
                 cardActionButtonTexts[idx].text = Loc.Get("shop.equip");
                 cardActionButtonTexts[idx].color = Color.white;
+                SetLabelOutlineEnabled(cardActionButtonTexts[idx], true);
             }
             else if (affordable)
             {
-                cardActionButtonBgs[idx].color = new Color(1.00f, 0.78f, 0.18f, 1f);
+                cardActionButtonBgs[idx].color = new Color(1.00f, 0.78f, 0.20f, 1f);
                 cardActionButtonTexts[idx].text = Loc.Format("shop.buy_fmt", price);
-                cardActionButtonTexts[idx].color = new Color(0.16f, 0.10f, 0.02f, 1f);
+                cardActionButtonTexts[idx].color = new Color(0.18f, 0.10f, 0.03f, 1f);
+                SetLabelOutlineEnabled(cardActionButtonTexts[idx], false);
             }
             else
             {
-                cardActionButtonBgs[idx].color = new Color(0.28f, 0.30f, 0.44f, 0.85f);
+                cardActionButtonBgs[idx].color = new Color(0.30f, 0.26f, 0.48f, 0.92f);
                 cardActionButtonTexts[idx].text = $"{price} G";
-                cardActionButtonTexts[idx].color = new Color(0.74f, 0.78f, 0.90f, 0.9f);
+                cardActionButtonTexts[idx].color = new Color(0.84f, 0.86f, 0.96f, 0.92f);
+                SetLabelOutlineEnabled(cardActionButtonTexts[idx], false);
             }
+        }
+
+        private static void SetButtonInteractiveKeepBrightness(Button btn, bool interactable)
+        {
+            if (btn == null) return;
+            ColorBlock cb = btn.colors;
+            cb.disabledColor = Color.white;
+            btn.colors = cb;
+            btn.interactable = interactable;
+        }
+
+        private static void SetLabelOutlineEnabled(Text txt, bool enabled)
+        {
+            if (txt == null) return;
+            Outline ol = txt.GetComponent<Outline>();
+            if (ol != null) ol.enabled = enabled;
         }
 
         private void OnCardClicked(int idx)

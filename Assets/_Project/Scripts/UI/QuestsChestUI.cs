@@ -281,7 +281,8 @@ namespace JellyBlockBlast.UI
                 return;
             }
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font displayFont = UIFontProvider.DisplayFont;
+            Font bodyFont = UIFontProvider.BodyFont;
             Sprite panelSp = theme != null ? theme.roundedPanelSprite : null;
 
             rootPanel = gameObject;
@@ -294,9 +295,9 @@ namespace JellyBlockBlast.UI
 
             var dim = GetComponent<Image>();
             if (dim == null) dim = gameObject.AddComponent<Image>();
-            dim.color = new Color(0.03f, 0.04f, 0.11f, 0.78f);
+            dim.color = new Color(0.06f, 0.04f, 0.14f, 0.76f);
 
-            var cardGo = new GameObject("QuestsChestCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var cardGo = new GameObject("QuestsChestCard", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Shadow));
             cardGo.transform.SetParent(rootRt, false);
             cardRect = cardGo.GetComponent<RectTransform>();
             cardRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -307,16 +308,19 @@ namespace JellyBlockBlast.UI
             var cardImg = cardGo.GetComponent<Image>();
             cardImg.sprite = panelSp;
             cardImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-            cardImg.color = new Color(0.10f, 0.14f, 0.28f, 0.99f);
+            cardImg.color = new Color(0.22f, 0.17f, 0.40f, 0.99f);
             var cardOl = cardGo.GetComponent<Outline>();
-            cardOl.effectColor = new Color(0.28f, 0.84f, 1.00f, 0.75f);
+            cardOl.effectColor = new Color(1.00f, 0.84f, 0.40f, 0.88f);
             cardOl.effectDistance = new Vector2(2f, -2f);
+            var cardSh = cardGo.GetComponent<Shadow>();
+            cardSh.effectColor = new Color(0.06f, 0.03f, 0.14f, 0.55f);
+            cardSh.effectDistance = new Vector2(0f, -6f);
 
             // Header row
-            titleText = CreateTxt(cardRect, "Title", "QUESTS & STAR CHEST", font, 26, Color.white, TextAnchor.MiddleLeft,
+            titleText = CreateTxt(cardRect, "Title", "QUESTS & STAR CHEST", displayFont, 26, Color.white, TextAnchor.MiddleLeft,
                 new Vector2(0.05f, 0.88f), new Vector2(0.72f, 0.96f));
-            closeButton = CreateBtn(cardRect, "CloseBtn", "CLOSE", font, panelSp,
-                new Color(0.86f, 0.24f, 0.34f, 1f), Color.white,
+            closeButton = CreateBtn(cardRect, "CloseBtn", "CLOSE", displayFont, panelSp,
+                new Color(0.94f, 0.34f, 0.44f, 1f), Color.white,
                 new Vector2(0.75f, 0.885f), new Vector2(0.95f, 0.955f), out _, out closeButtonLabel);
 
             // Star Chest Panel (Y: 0.58 .. 0.85)
@@ -330,11 +334,11 @@ namespace JellyBlockBlast.UI
             var chestBg = chestGo.GetComponent<Image>();
             chestBg.sprite = panelSp;
             chestBg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-            chestBg.color = new Color(0.16f, 0.21f, 0.40f, 0.98f);
+            chestBg.color = new Color(0.29f, 0.22f, 0.50f, 0.98f);
 
-            chestTitleText = CreateTxt(chestRt, "ChestTitle", "STAR CHEST  •  +120 GOLD", font, 22, new Color(1.0f, 0.86f, 0.26f, 1f), TextAnchor.MiddleLeft,
+            chestTitleText = CreateTxt(chestRt, "ChestTitle", "STAR CHEST  •  +120 GOLD", displayFont, 22, new Color(1.0f, 0.88f, 0.30f, 1f), TextAnchor.MiddleLeft,
                 new Vector2(0.04f, 0.72f), new Vector2(0.96f, 0.94f));
-            chestNextText = CreateTxt(chestRt, "ChestNext", "NEXT CHEST AT 15 ★", font, 16, new Color(0.76f, 0.88f, 1.0f, 0.92f), TextAnchor.MiddleLeft,
+            chestNextText = CreateTxt(chestRt, "ChestNext", "NEXT CHEST AT 15 STARS", bodyFont, 16, new Color(0.92f, 0.94f, 1.0f, 0.95f), TextAnchor.MiddleLeft,
                 new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.72f));
 
             // Chest progress bar
@@ -348,7 +352,7 @@ namespace JellyBlockBlast.UI
             var barImg = barGo.GetComponent<Image>();
             barImg.sprite = panelSp;
             barImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-            barImg.color = new Color(0.08f, 0.10f, 0.22f, 1f);
+            barImg.color = new Color(0.14f, 0.11f, 0.28f, 1f);
 
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(barRt, false);
@@ -370,15 +374,18 @@ namespace JellyBlockBlast.UI
             chestProgressFillImage.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
             chestProgressFillImage.color = new Color(0.24f, 0.78f, 0.98f, 1f);
 
-            chestProgressText = CreateTxt(barRt, "BarText", "0 / 15 ★", font, 16, Color.white, TextAnchor.MiddleCenter,
+            chestProgressText = CreateTxt(barRt, "BarText", "0 / 15 STARS", displayFont, 16, Color.white, TextAnchor.MiddleCenter,
                 Vector2.zero, Vector2.one);
+            var barTextOutline = chestProgressText.gameObject.AddComponent<Outline>();
+            barTextOutline.effectColor = new Color(0.12f, 0.06f, 0.24f, 0.88f);
+            barTextOutline.effectDistance = new Vector2(1.4f, -1.4f);
 
-            chestClaimButton = CreateBtn(chestRt, "ChestClaimBtn", "OPEN CHEST (+120 G)", font, panelSp,
-                new Color(1.0f, 0.78f, 0.18f, 1f), new Color(0.16f, 0.10f, 0.02f, 1f),
+            chestClaimButton = CreateBtn(chestRt, "ChestClaimBtn", "OPEN CHEST (+120 G)", displayFont, panelSp,
+                new Color(1.0f, 0.76f, 0.18f, 1f), new Color(0.20f, 0.11f, 0.02f, 1f),
                 new Vector2(0.14f, 0.06f), new Vector2(0.86f, 0.27f), out chestClaimBg, out chestClaimLabel);
 
             // Daily Quests subheader
-            dailyHeaderText = CreateTxt(cardRect, "DailyHeader", "TODAY'S DAILY QUESTS", font, 18, new Color(0.62f, 0.90f, 1.0f, 1f), TextAnchor.MiddleLeft,
+            dailyHeaderText = CreateTxt(cardRect, "DailyHeader", "TODAY'S DAILY QUESTS", displayFont, 18, new Color(1.0f, 0.88f, 0.44f, 1f), TextAnchor.MiddleLeft,
                 new Vector2(0.05f, 0.505f), new Vector2(0.95f, 0.560f));
 
             // 3 Quest Rows
@@ -408,9 +415,9 @@ namespace JellyBlockBlast.UI
                 var rowImg = rowGo.GetComponent<Image>();
                 rowImg.sprite = panelSp;
                 rowImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-                rowImg.color = new Color(0.15f, 0.19f, 0.36f, 0.96f);
+                rowImg.color = new Color(0.28f, 0.22f, 0.48f, 0.96f);
 
-                questTitleTexts[i] = CreateTxt(rowRt, "Title", $"Quest {i + 1}", font, 18, Color.white, TextAnchor.MiddleLeft,
+                questTitleTexts[i] = CreateTxt(rowRt, "Title", $"Quest {i + 1}", bodyFont, 18, Color.white, TextAnchor.MiddleLeft,
                     new Vector2(0.03f, 0.52f), new Vector2(0.64f, 0.92f));
 
                 // Mini progress track
@@ -424,7 +431,7 @@ namespace JellyBlockBlast.UI
                 var qTrackImg = qTrackGo.GetComponent<Image>();
                 qTrackImg.sprite = panelSp;
                 qTrackImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-                qTrackImg.color = new Color(0.08f, 0.10f, 0.22f, 1f);
+                qTrackImg.color = new Color(0.14f, 0.11f, 0.28f, 1f);
 
                 var qFillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
                 qFillGo.transform.SetParent(qTrackRt, false);
@@ -436,17 +443,17 @@ namespace JellyBlockBlast.UI
                 var qFillImg = qFillGo.GetComponent<Image>();
                 qFillImg.sprite = panelSp;
                 qFillImg.type = panelSp != null ? Image.Type.Sliced : Image.Type.Simple;
-                qFillImg.color = new Color(0.24f, 0.82f, 0.62f, 1f);
+                qFillImg.color = new Color(0.20f, 0.82f, 0.54f, 1f);
 
-                questProgressTexts[i] = CreateTxt(qTrackRt, "Prog", "0 / 10", font, 14, Color.white, TextAnchor.MiddleCenter,
+                questProgressTexts[i] = CreateTxt(qTrackRt, "Prog", "0 / 10", displayFont, 14, Color.white, TextAnchor.MiddleCenter,
                     Vector2.zero, Vector2.one);
 
-                questClaimButtons[i] = CreateBtn(rowRt, "ClaimBtn", "+40 G", font, panelSp,
+                questClaimButtons[i] = CreateBtn(rowRt, "ClaimBtn", "+40 G", displayFont, panelSp,
                     new Color(0.22f, 0.25f, 0.42f, 0.90f), Color.white,
                     new Vector2(0.65f, 0.16f), new Vector2(0.97f, 0.84f), out questClaimBgs[i], out questClaimLabels[i]);
             }
 
-            feedbackText = CreateTxt(cardRect, "FeedbackText", "", font, 17, new Color(0.42f, 0.96f, 0.64f, 1f), TextAnchor.MiddleCenter,
+            feedbackText = CreateTxt(cardRect, "FeedbackText", "", displayFont, 17, new Color(0.42f, 0.96f, 0.64f, 1f), TextAnchor.MiddleCenter,
                 new Vector2(0.05f, 0.015f), new Vector2(0.95f, 0.075f));
             feedbackText.gameObject.SetActive(false);
         }
@@ -467,6 +474,7 @@ namespace JellyBlockBlast.UI
             txt.resizeTextForBestFit = true;
             txt.resizeTextMinSize = 11;
             txt.resizeTextMaxSize = maxSz;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.alignment = align;
             txt.color = col;
             txt.text = val;
