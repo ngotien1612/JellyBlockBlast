@@ -14,10 +14,12 @@ namespace JellyBlockBlast.Gameplay
         IDragHandler,
         IPointerMoveHandler,
         IPointerEnterHandler,
+        IPointerExitHandler,
         IPointerUpHandler
     {
         public Action<Vector2> OnBoardTapped;
         public Action<Vector2> OnBoardHovered;
+        public Action OnBoardExited;
 
         private void Awake()
         {
@@ -45,6 +47,11 @@ namespace JellyBlockBlast.Gameplay
             {
                 OnBoardHovered?.Invoke(eventData.position);
             }
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            OnBoardExited?.Invoke();
         }
 
         public void OnPointerMove(PointerEventData eventData)

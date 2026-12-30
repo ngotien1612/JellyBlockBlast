@@ -188,6 +188,8 @@ namespace JellyBlockBlast.Core
             ["revive.subtitle"] = "Clear the center 4x4 + fresh 3 pieces!",
             ["revive.btn_fmt"] = "REVIVE ({0} G)",
             ["revive.need_gold_fmt"] = "NEED {0} G  (HAVE {1} G)",
+            ["revive.use_free_booster"] = "USE FREE BOOSTER",
+            ["revive.free_booster_popup"] = "USE A FREE BOOSTER TO CONTINUE!",
             ["revive.no_thanks"] = "NO THANKS",
             ["revive.popup"] = "SECOND CHANCE!",
 
@@ -400,6 +402,8 @@ namespace JellyBlockBlast.Core
             ["revive.subtitle"] = "Dọn sạch 4x4 giữa bàn + 3 khối mới!",
             ["revive.btn_fmt"] = "CỨU BÀN ({0} G)",
             ["revive.need_gold_fmt"] = "CẦN {0} G  (ĐANG CÓ {1} G)",
+            ["revive.use_free_booster"] = "DÙNG BOOSTER MIỄN PHÍ",
+            ["revive.free_booster_popup"] = "DÙNG BOOSTER MIỄN PHÍ ĐỂ TIẾP TỤC!",
             ["revive.no_thanks"] = "KHÔNG, CẢM ƠN",
             ["revive.popup"] = "CỨU BÀN THÀNH CÔNG!",
 

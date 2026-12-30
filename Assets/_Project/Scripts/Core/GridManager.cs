@@ -1768,6 +1768,11 @@ namespace JellyBlockBlast.Core
                 return false;
             }
 
+            if (!gridAreaRect.rect.Contains(localPt))
+            {
+                return false;
+            }
+
             int c = Mathf.RoundToInt(localPt.x / CellStep + 3.5f);
             int r = Mathf.RoundToInt(localPt.y / CellStep + 3.5f);
             if (!IsInBounds(c, r))

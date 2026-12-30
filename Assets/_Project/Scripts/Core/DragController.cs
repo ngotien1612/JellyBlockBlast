@@ -41,6 +41,7 @@ namespace JellyBlockBlast.Core
         private float _dragSparkleTimer;
         private Vector2 _lastSparkleScreenPos;
 
+        public bool IsEnabled => _isEnabled;
         public bool IsDragging => _isDragging;
 
         public event Action<Vector3, Color> OnDragSparkleRequested;

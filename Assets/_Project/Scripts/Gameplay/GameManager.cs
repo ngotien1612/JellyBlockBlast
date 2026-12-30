@@ -743,7 +743,7 @@ namespace JellyBlockBlast.Gameplay
         private void HandleModalOverlayClosed()
         {
             saveManager?.FlushIfDirty();
-            if (!_inMainMenu && !_isGameOver && !_isGravityCascading)
+            if (!_inMainMenu && !_isGameOver && !_isGravityCascading && !IsAnyModalOpen())
             {
                 dragController?.SetEnabled(true);
             }
@@ -1549,6 +1549,7 @@ namespace JellyBlockBlast.Gameplay
 
             blockSpawner.RefreshVisuals();
             holdSlotManager.RefreshVisual();
+            CheckForGameOver();
             return true;
         }
 
@@ -1561,12 +1562,20 @@ namespace JellyBlockBlast.Gameplay
         {
             Vector3 center = gridManager.GridAreaRect.position;
             hudUI.ShowPopupAtWorld(Loc.Get("booster.rotated_popup"), new Color(0.42f, 0.92f, 1.0f, 1f), center, fontSize: 44);
+            if (!_isGameOver && !_inMainMenu && !_isGravityCascading)
+            {
+                CheckForGameOver();
+            }
         }
 
         private void HandleTrayRefreshed()
         {
             Vector3 center = gridManager.GridAreaRect.position;
             hudUI.ShowPopupAtWorld(Loc.Get("booster.refreshed_popup"), new Color(0.42f, 0.96f, 0.64f, 1f), center, fontSize: 44);
+            if (!_isGameOver && !_inMainMenu && !_isGravityCascading)
+            {
+                CheckForGameOver();
+            }
         }
 
         private void HandleBoostersChanged()
@@ -1764,22 +1773,44 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
-            // Phase 9B: Offer Second Chance / Revive ONCE per run before Game Over / No-Moves Level Failure
-            if (!_reviveUsedThisRun && reviveUI != null)
+            // Phase 9B & 10.5: Offer Second Chance / Revive ONCE per run (or Free Booster rescue if player still holds free boosters)
+            bool hasFreeBooster = boosterManager != null && boosterManager.HasAnyFreeBooster;
+            if ((!_reviveUsedThisRun || hasFreeBooster) && reviveUI != null)
             {
                 ClearIdleAutoHint();
                 boosterManager?.CancelTargeting();
                 dragController?.SetEnabled(false);
                 saveManager?.FlushIfDirty();
+                System.Action reviveCb = !_reviveUsedThisRun ? (System.Action)(() => ExecuteRevive()) : null;
+                System.Action freeBoosterCb = hasFreeBooster ? (System.Action)HandleUseFreeBoosterFromRevive : null;
                 reviveUI.Show(
                     saveManager.Data.gold,
                     ReviveUI.ReviveGoldCost,
-                    () => ExecuteRevive(),
-                    CompleteGameOverAfterReviveDeclined);
+                    reviveCb,
+                    CompleteGameOverAfterReviveDeclined,
+                    freeBoosterCb);
                 return;
             }
 
             CompleteGameOverAfterReviveDeclined();
+        }
+
+        private void HandleUseFreeBoosterFromRevive()
+        {
+            reviveUI?.Hide();
+            audioManager?.PlayBoosterClick();
+            if (!_inMainMenu && !_isGameOver && !_isGravityCascading && !IsAnyModalOpen())
+            {
+                dragController?.SetEnabled(true);
+            }
+            if (gridManager != null)
+            {
+                hudUI?.ShowPopupAtWorld(
+                    Loc.Get("revive.free_booster_popup"),
+                    new Color(0.28f, 0.90f, 1.0f, 1f),
+                    gridManager.GridAreaRect.position,
+                    fontSize: 40);
+            }
         }
 
         public bool ExecuteRevive()
@@ -1837,6 +1868,19 @@ namespace JellyBlockBlast.Gameplay
             // Spawn fresh guaranteed-placeable wave of 3 pieces
             blockSpawner.SpawnWave(_score, comboSystem.CurrentCombo);
             holdSlotManager.RefreshVisual();
+
+            if (_currentMode == GameMode.Gravity)
+            {
+                gridManager.FindCompletedLines(_completedRowsBuffer, _completedColsBuffer);
+                if (_completedRowsBuffer.Count + _completedColsBuffer.Count > 0)
+                {
+                    StopGravityCascadeIfRunning();
+                    _isGravityCascading = true;
+                    dragController.SetEnabled(false);
+                    _gravityCascadeCoroutine = StartCoroutine(RunGravityCascadeRoutine(0, comboSystem.ActiveRewardMultiplier));
+                    return true;
+                }
+            }
 
             if (_currentMode == GameMode.Level && levelController.AreObjectivesComplete(_score, gridManager))
             {

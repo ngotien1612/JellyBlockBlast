@@ -30,6 +30,7 @@ namespace JellyBlockBlast.Gameplay
         public int FreeRotatesLeft { get; private set; }
         public int FreeRefreshesLeft { get; private set; }
         public int FreeHammersLeft { get; private set; }
+        public bool HasAnyFreeBooster => FreeRotatesLeft > 0 || FreeRefreshesLeft > 0 || FreeHammersLeft > 0;
         public BoosterTargetingMode ActiveMode { get; private set; } = BoosterTargetingMode.None;
         public bool IsShowingFirstTimeTip { get; private set; }
         public HammerBoardTarget HammerOverlay => hammerOverlay;
@@ -80,6 +81,20 @@ namespace JellyBlockBlast.Gameplay
                     {
                         _grid.ShowCrossLaserPreview(col, row);
                     }
+                    else
+                    {
+                        _grid.ClearCrossLaserPreview();
+                    }
+                };
+
+                hammerOverlay.OnBoardExited = () =>
+                {
+                    if (ActiveMode != BoosterTargetingMode.Hammer || _grid == null)
+                    {
+                        return;
+                    }
+
+                    _grid.ClearCrossLaserPreview();
                 };
 
                 hammerOverlay.OnBoardTapped = screenPos =>

@@ -22,16 +22,23 @@ namespace JellyBlockBlast.UI
         [SerializeField] private Button reviveButton;
         [SerializeField] private Image reviveButtonBg;
         [SerializeField] private Text reviveButtonLabel;
+        [SerializeField] private Button useFreeBoosterButton;
+        [SerializeField] private Image useFreeBoosterButtonBg;
+        [SerializeField] private Text useFreeBoosterButtonLabel;
         [SerializeField] private Button declineButton;
         [SerializeField] private Text declineButtonLabel;
 
         private Action _onReviveConfirmed;
         private Action _onDeclined;
+        private Action _onUseFreeBooster;
+        private BoardThemeSO _cachedTheme;
+        private Vector2 _lastSafeRootSize = new Vector2(1080f, 1920f);
         private int _currentGold;
         private int _cost = ReviveGoldCost;
         private bool _subscribedLoc;
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
+        public bool IsFreeBoosterOptionVisible => useFreeBoosterButton != null && useFreeBoosterButton.gameObject.activeSelf;
 
         public void SetReferences(
             GameObject root,
@@ -59,12 +66,19 @@ namespace JellyBlockBlast.UI
 
         public void Initialize(BoardThemeSO theme)
         {
+            _cachedTheme = theme;
             EnsureBuilt(theme);
+            EnsureFreeBoosterButtonBuilt(theme);
 
             if (reviveButton != null)
             {
                 reviveButton.onClick.RemoveAllListeners();
                 reviveButton.onClick.AddListener(HandleReviveClicked);
+            }
+            if (useFreeBoosterButton != null)
+            {
+                useFreeBoosterButton.onClick.RemoveAllListeners();
+                useFreeBoosterButton.onClick.AddListener(HandleUseFreeBoosterClicked);
             }
             if (declineButton != null)
             {
@@ -90,12 +104,17 @@ namespace JellyBlockBlast.UI
             }
         }
 
-        public void Show(int currentGold, int cost, Action onReviveConfirmed, Action onDeclined)
+        public void Show(int currentGold, int cost, Action onReviveConfirmed, Action onDeclined, Action onUseFreeBooster = null)
         {
             _currentGold = currentGold;
             _cost = Mathf.Max(1, cost);
             _onReviveConfirmed = onReviveConfirmed;
             _onDeclined = onDeclined;
+            _onUseFreeBooster = onUseFreeBooster;
+
+            EnsureFreeBoosterButtonBuilt(_cachedTheme);
+            UpdateButtonAnchorsForMode(_onUseFreeBooster != null);
+            ApplyResponsiveLayout(_lastSafeRootSize);
 
             if (rootPanel != null) rootPanel.SetActive(true);
             RefreshLocalizedTexts();
@@ -111,6 +130,11 @@ namespace JellyBlockBlast.UI
             HandleReviveClicked();
         }
 
+        public void TriggerUseFreeBooster()
+        {
+            HandleUseFreeBoosterClicked();
+        }
+
         public void TriggerDecline()
         {
             HandleDeclineClicked();
@@ -118,8 +142,16 @@ namespace JellyBlockBlast.UI
 
         private void HandleReviveClicked()
         {
-            if (_currentGold < _cost) return;
+            if (_onReviveConfirmed == null || _currentGold < _cost) return;
             Action cb = _onReviveConfirmed;
+            Hide();
+            cb?.Invoke();
+        }
+
+        private void HandleUseFreeBoosterClicked()
+        {
+            if (_onUseFreeBooster == null) return;
+            Action cb = _onUseFreeBooster;
             Hide();
             cb?.Invoke();
         }
@@ -137,9 +169,19 @@ namespace JellyBlockBlast.UI
             if (subtitleText != null) subtitleText.text = Loc.Get("revive.subtitle");
             if (goldBalanceText != null) goldBalanceText.text = Loc.Format("shop.gold_fmt", _currentGold.ToString("N0"));
             if (declineButtonLabel != null) declineButtonLabel.text = Loc.Get("revive.no_thanks");
+            if (useFreeBoosterButtonLabel != null)
+            {
+                UIFontProvider.ApplyToText(useFreeBoosterButtonLabel, isDisplay: true);
+                useFreeBoosterButtonLabel.text = Loc.Get("revive.use_free_booster");
+            }
 
-            bool canAfford = _currentGold >= _cost;
-            if (reviveButton != null) reviveButton.interactable = canAfford;
+            bool reviveAvailable = _onReviveConfirmed != null;
+            bool canAfford = reviveAvailable && _currentGold >= _cost;
+            if (reviveButton != null)
+            {
+                reviveButton.gameObject.SetActive(reviveAvailable);
+                reviveButton.interactable = canAfford;
+            }
             if (reviveButtonBg != null)
             {
                 reviveButtonBg.color = canAfford
@@ -157,12 +199,100 @@ namespace JellyBlockBlast.UI
 
         public void ApplyResponsiveLayout(Vector2 safeRootSize)
         {
+            if (safeRootSize.x > 10f && safeRootSize.y > 10f)
+            {
+                _lastSafeRootSize = safeRootSize;
+            }
             if (cardRect == null) return;
-            float availW = Mathf.Max(180f, safeRootSize.x - 48f);
-            float availH = Mathf.Max(180f, safeRootSize.y - 60f);
+            bool hasFreeBooster = _onUseFreeBooster != null;
+            float availW = Mathf.Max(180f, _lastSafeRootSize.x - 48f);
+            float availH = Mathf.Max(180f, _lastSafeRootSize.y - 60f);
             float cw = Mathf.Clamp(availW, Mathf.Min(440f, availW), 560f);
-            float ch = Mathf.Clamp(availH, Mathf.Min(350f, availH), 420f);
+            float prefMinH = hasFreeBooster ? 410f : 350f;
+            float maxH = hasFreeBooster ? 468f : 420f;
+            float ch = Mathf.Clamp(availH, Mathf.Min(prefMinH, availH), maxH);
             cardRect.sizeDelta = new Vector2(cw, ch);
+        }
+
+        private void EnsureFreeBoosterButtonBuilt(BoardThemeSO theme)
+        {
+            if (cardRect == null) return;
+            if (useFreeBoosterButton == null)
+            {
+                Transform existing = cardRect.Find("UseFreeBoosterBtn");
+                if (existing != null)
+                {
+                    useFreeBoosterButton = existing.GetComponent<Button>();
+                    useFreeBoosterButtonBg = existing.GetComponent<Image>();
+                    useFreeBoosterButtonLabel = existing.GetComponentInChildren<Text>(true);
+                }
+            }
+
+            if (useFreeBoosterButton == null)
+            {
+                Sprite panelSp = theme != null ? theme.roundedPanelSprite : (reviveButtonBg != null ? reviveButtonBg.sprite : null);
+                useFreeBoosterButton = CreateActionBtn(
+                    cardRect,
+                    "UseFreeBoosterBtn",
+                    "USE FREE BOOSTER",
+                    UIFontProvider.DisplayFont,
+                    panelSp,
+                    new Color(0.18f, 0.68f, 0.98f, 1f),
+                    Color.white,
+                    new Vector2(0.10f, 0.20f),
+                    new Vector2(0.90f, 0.34f),
+                    out useFreeBoosterButtonBg,
+                    out useFreeBoosterButtonLabel);
+
+                var sh = useFreeBoosterButton.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(0.08f, 0.04f, 0.18f, 0.48f);
+                sh.effectDistance = new Vector2(0f, -3.5f);
+
+                if (useFreeBoosterButtonLabel != null)
+                {
+                    var ol = useFreeBoosterButtonLabel.gameObject.AddComponent<Outline>();
+                    ol.effectColor = new Color(0.08f, 0.05f, 0.20f, 0.62f);
+                    ol.effectDistance = new Vector2(1.2f, -1.2f);
+                }
+
+                useFreeBoosterButton.onClick.RemoveAllListeners();
+                useFreeBoosterButton.onClick.AddListener(HandleUseFreeBoosterClicked);
+            }
+        }
+
+        private void UpdateButtonAnchorsForMode(bool showFreeBooster)
+        {
+            if (useFreeBoosterButton != null)
+            {
+                useFreeBoosterButton.gameObject.SetActive(showFreeBooster);
+            }
+
+            if (showFreeBooster)
+            {
+                SetAnchors(titleText != null ? titleText.rectTransform : null, new Vector2(0.06f, 0.80f), new Vector2(0.94f, 0.94f));
+                SetAnchors(subtitleText != null ? subtitleText.rectTransform : null, new Vector2(0.06f, 0.65f), new Vector2(0.94f, 0.79f));
+                SetAnchors(goldBalanceText != null ? goldBalanceText.rectTransform : null, new Vector2(0.20f, 0.54f), new Vector2(0.80f, 0.64f));
+                SetAnchors(reviveButton != null ? reviveButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.37f), new Vector2(0.90f, 0.52f));
+                SetAnchors(useFreeBoosterButton != null ? useFreeBoosterButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.20f), new Vector2(0.90f, 0.34f));
+                SetAnchors(declineButton != null ? declineButton.GetComponent<RectTransform>() : null, new Vector2(0.18f, 0.05f), new Vector2(0.82f, 0.17f));
+            }
+            else
+            {
+                SetAnchors(titleText != null ? titleText.rectTransform : null, new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.92f));
+                SetAnchors(subtitleText != null ? subtitleText.rectTransform : null, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.73f));
+                SetAnchors(goldBalanceText != null ? goldBalanceText.rectTransform : null, new Vector2(0.20f, 0.44f), new Vector2(0.80f, 0.55f));
+                SetAnchors(reviveButton != null ? reviveButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.41f));
+                SetAnchors(declineButton != null ? declineButton.GetComponent<RectTransform>() : null, new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.20f));
+            }
+        }
+
+        private static void SetAnchors(RectTransform rt, Vector2 minA, Vector2 maxA)
+        {
+            if (rt == null) return;
+            rt.anchorMin = minA;
+            rt.anchorMax = maxA;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
         }
 
         private void EnsureBuilt(BoardThemeSO theme)
