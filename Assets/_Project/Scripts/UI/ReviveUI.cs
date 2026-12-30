@@ -39,6 +39,9 @@ namespace JellyBlockBlast.UI
 
         public bool IsVisible => rootPanel != null && rootPanel.activeSelf;
         public bool IsFreeBoosterOptionVisible => useFreeBoosterButton != null && useFreeBoosterButton.gameObject.activeSelf;
+        public bool IsReviveButtonVisible => reviveButton != null && reviveButton.gameObject.activeSelf;
+        public bool IsGoldBalanceVisible => goldBalanceText != null && goldBalanceText.gameObject.activeSelf;
+        public string CurrentSubtitleText => subtitleText != null ? subtitleText.text : string.Empty;
 
         public void SetReferences(
             GameObject root,
@@ -113,7 +116,7 @@ namespace JellyBlockBlast.UI
             _onUseFreeBooster = onUseFreeBooster;
 
             EnsureFreeBoosterButtonBuilt(_cachedTheme);
-            UpdateButtonAnchorsForMode(_onUseFreeBooster != null);
+            UpdateButtonAnchorsForMode(_onReviveConfirmed != null, _onUseFreeBooster != null);
             ApplyResponsiveLayout(_lastSafeRootSize);
 
             if (rootPanel != null) rootPanel.SetActive(true);
@@ -165,9 +168,19 @@ namespace JellyBlockBlast.UI
 
         public void RefreshLocalizedTexts()
         {
+            bool reviveAvailable = _onReviveConfirmed != null;
+            bool isFreeOnly = !reviveAvailable && _onUseFreeBooster != null;
+
             if (titleText != null) titleText.text = Loc.Get("revive.title");
-            if (subtitleText != null) subtitleText.text = Loc.Get("revive.subtitle");
-            if (goldBalanceText != null) goldBalanceText.text = Loc.Format("shop.gold_fmt", _currentGold.ToString("N0"));
+            if (subtitleText != null) subtitleText.text = Loc.Get(isFreeOnly ? "revive.subtitle_free_only" : "revive.subtitle");
+            if (goldBalanceText != null)
+            {
+                goldBalanceText.gameObject.SetActive(!isFreeOnly);
+                if (!isFreeOnly)
+                {
+                    goldBalanceText.text = Loc.Format("shop.gold_fmt", _currentGold.ToString("N0"));
+                }
+            }
             if (declineButtonLabel != null) declineButtonLabel.text = Loc.Get("revive.no_thanks");
             if (useFreeBoosterButtonLabel != null)
             {
@@ -175,7 +188,6 @@ namespace JellyBlockBlast.UI
                 useFreeBoosterButtonLabel.text = Loc.Get("revive.use_free_booster");
             }
 
-            bool reviveAvailable = _onReviveConfirmed != null;
             bool canAfford = reviveAvailable && _currentGold >= _cost;
             if (reviveButton != null)
             {
@@ -204,14 +216,13 @@ namespace JellyBlockBlast.UI
                 _lastSafeRootSize = safeRootSize;
             }
             if (cardRect == null) return;
-            bool hasFreeBooster = _onUseFreeBooster != null;
+            bool showThreeButtons = _onReviveConfirmed != null && _onUseFreeBooster != null;
             float availW = Mathf.Max(180f, _lastSafeRootSize.x - 48f);
             float availH = Mathf.Max(180f, _lastSafeRootSize.y - 60f);
             float cw = Mathf.Clamp(availW, Mathf.Min(440f, availW), 560f);
-            float prefMinH = hasFreeBooster ? 410f : 350f;
-            float maxH = hasFreeBooster ? 468f : 420f;
-            float ch = Mathf.Clamp(availH, Mathf.Min(prefMinH, availH), maxH);
-            cardRect.sizeDelta = new Vector2(cw, ch);
+            float prefMinH = showThreeButtons ? 410f : 350f;
+            float maxH = showThreeButtons ? 468f : 420f;
+            cardRect.sizeDelta = new Vector2(cw, Mathf.Clamp(availH, Mathf.Min(prefMinH, availH), maxH));
         }
 
         private void EnsureFreeBoosterButtonBuilt(BoardThemeSO theme)
@@ -260,14 +271,24 @@ namespace JellyBlockBlast.UI
             }
         }
 
-        private void UpdateButtonAnchorsForMode(bool showFreeBooster)
+        private void UpdateButtonAnchorsForMode(bool showRevive, bool showFreeBooster)
         {
+            if (reviveButton != null)
+            {
+                reviveButton.gameObject.SetActive(showRevive);
+            }
             if (useFreeBoosterButton != null)
             {
                 useFreeBoosterButton.gameObject.SetActive(showFreeBooster);
             }
 
-            if (showFreeBooster)
+            bool isFreeOnly = !showRevive && showFreeBooster;
+            if (goldBalanceText != null)
+            {
+                goldBalanceText.gameObject.SetActive(!isFreeOnly);
+            }
+
+            if (showRevive && showFreeBooster)
             {
                 SetAnchors(titleText != null ? titleText.rectTransform : null, new Vector2(0.06f, 0.80f), new Vector2(0.94f, 0.94f));
                 SetAnchors(subtitleText != null ? subtitleText.rectTransform : null, new Vector2(0.06f, 0.65f), new Vector2(0.94f, 0.79f));
@@ -275,6 +296,13 @@ namespace JellyBlockBlast.UI
                 SetAnchors(reviveButton != null ? reviveButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.37f), new Vector2(0.90f, 0.52f));
                 SetAnchors(useFreeBoosterButton != null ? useFreeBoosterButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.20f), new Vector2(0.90f, 0.34f));
                 SetAnchors(declineButton != null ? declineButton.GetComponent<RectTransform>() : null, new Vector2(0.18f, 0.05f), new Vector2(0.82f, 0.17f));
+            }
+            else if (isFreeOnly)
+            {
+                SetAnchors(titleText != null ? titleText.rectTransform : null, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
+                SetAnchors(subtitleText != null ? subtitleText.rectTransform : null, new Vector2(0.06f, 0.47f), new Vector2(0.94f, 0.70f));
+                SetAnchors(useFreeBoosterButton != null ? useFreeBoosterButton.GetComponent<RectTransform>() : null, new Vector2(0.10f, 0.25f), new Vector2(0.90f, 0.42f));
+                SetAnchors(declineButton != null ? declineButton.GetComponent<RectTransform>() : null, new Vector2(0.18f, 0.08f), new Vector2(0.82f, 0.21f));
             }
             else
             {

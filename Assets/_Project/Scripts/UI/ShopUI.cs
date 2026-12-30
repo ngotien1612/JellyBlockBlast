@@ -247,6 +247,16 @@ namespace JellyBlockBlast.UI
         private void RefreshSkinsCards()
         {
             int count = _skins != null ? _skins.Length : 0;
+
+            if (cardRoots != null && cardRoots.Length > 0 && cardRoots[0] != null)
+            {
+                GridLayoutGroup glg = cardRoots[0].transform.parent?.GetComponent<GridLayoutGroup>();
+                if (glg != null)
+                {
+                    glg.cellSize = new Vector2(glg.cellSize.x, 120f);
+                }
+            }
+
             for (int i = 0; i < cardRoots.Length; i++)
             {
                 bool hasItem = i < count && _skins[i] != null;
@@ -267,8 +277,8 @@ namespace JellyBlockBlast.UI
                     cardSwatchIcon[i].sprite = skin.GetCellSprite(0);
                     cardSwatchIcon[i].color = skin.GetTileTint(0);
                 }
-                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = skin.displayName;
-                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = skin.subtitle;
+                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = Loc.GetOrFallback($"shop.skin.{skin.skinId}.name", skin.displayName);
+                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = Loc.GetOrFallback($"shop.skin.{skin.skinId}.sub", skin.subtitle);
 
                 ConfigureActionButton(i, unlocked, equipped, affordable, skin.price);
             }
@@ -346,8 +356,8 @@ namespace JellyBlockBlast.UI
                     cardSwatchIcon[i].sprite = theme.emptyCellSprite != null ? theme.emptyCellSprite : theme.roundedPanelSprite;
                     cardSwatchIcon[i].color = theme.emptyCellColor;
                 }
-                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = theme.displayName;
-                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = theme.subtitle;
+                if (cardTitleTexts[i] != null) cardTitleTexts[i].text = Loc.GetOrFallback($"shop.theme.{theme.themeId}.name", theme.displayName);
+                if (cardSubtitleTexts[i] != null) cardSubtitleTexts[i].text = Loc.GetOrFallback($"shop.theme.{theme.themeId}.sub", theme.subtitle);
 
                 ConfigureThemeActionButton(i, unlocked, equipped, affordable, theme);
             }
@@ -359,7 +369,10 @@ namespace JellyBlockBlast.UI
             {
                 SetButtonInteractiveKeepBrightness(cardActionButtons[idx], false);
                 cardActionButtonBgs[idx].color = new Color(0.46f, 0.30f, 0.68f, 0.96f);
-                cardActionButtonTexts[idx].text = string.IsNullOrEmpty(theme.unlockRequirementLabel) ? Loc.Get("shop.room_bonus") : theme.unlockRequirementLabel;
+                string fallbackReq = string.IsNullOrEmpty(theme.unlockRequirementLabel)
+                    ? Loc.Get("shop.room_bonus")
+                    : theme.unlockRequirementLabel;
+                cardActionButtonTexts[idx].text = Loc.GetOrFallback($"shop.theme.{theme.themeId}.req", fallbackReq);
                 cardActionButtonTexts[idx].color = Color.white;
                 SetLabelOutlineEnabled(cardActionButtonTexts[idx], true);
                 return;
@@ -425,14 +438,16 @@ namespace JellyBlockBlast.UI
                 if (_skins == null || idx < 0 || idx >= _skins.Length || _skins[idx] == null) return;
                 BlockSkinSO skin = _skins[idx];
                 bool ok = _onSelectOrBuySkin != null && _onSelectOrBuySkin(skin);
-                SetFeedback(ok ? Loc.Format("shop.equipped_msg_fmt", skin.displayName.ToUpperInvariant()) : Loc.Format("booster.need_gold_fmt", skin.price));
+                string locName = Loc.GetOrFallback($"shop.skin.{skin.skinId}.name", skin.displayName);
+                SetFeedback(ok ? Loc.Format("shop.equipped_msg_fmt", locName.ToUpperInvariant()) : Loc.Format("booster.need_gold_fmt", skin.price));
             }
             else
             {
                 if (_themes == null || idx < 0 || idx >= _themes.Length || _themes[idx] == null) return;
                 BoardThemeSO theme = _themes[idx];
                 bool ok = _onSelectOrBuyTheme != null && _onSelectOrBuyTheme(theme);
-                SetFeedback(ok ? Loc.Format("shop.equipped_msg_fmt", theme.displayName.ToUpperInvariant()) : Loc.Format("booster.need_gold_fmt", theme.price));
+                string locName = Loc.GetOrFallback($"shop.theme.{theme.themeId}.name", theme.displayName);
+                SetFeedback(ok ? Loc.Format("shop.equipped_msg_fmt", locName.ToUpperInvariant()) : Loc.Format("booster.need_gold_fmt", theme.price));
             }
 
             Refresh();

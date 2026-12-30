@@ -32,6 +32,42 @@ namespace JellyBlockBlast.Gameplay
         public int FreeHammersLeft { get; private set; }
         public bool HasAnyFreeBooster => FreeRotatesLeft > 0 || FreeRefreshesLeft > 0 || FreeHammersLeft > 0;
         public BoosterTargetingMode ActiveMode { get; private set; } = BoosterTargetingMode.None;
+
+        public bool HasAnyUsableFreeBooster()
+        {
+            if (FreeRefreshesLeft > 0)
+            {
+                return true;
+            }
+
+            if (FreeHammersLeft > 0 && _grid != null && _grid.GetOccupiedCellCount() > 0)
+            {
+                return true;
+            }
+
+            if (FreeRotatesLeft > 0)
+            {
+                if (_spawner != null)
+                {
+                    for (int i = 0; i < BlockSpawner.TraySlotCount; i++)
+                    {
+                        BlockPieceInstance piece = _spawner.GetPiece(i);
+                        if (piece != null && piece.Shape != null && !piece.Shape.IsRotationallySymmetric())
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                if (_holdSlot != null && _holdSlot.HeldPiece != null && _holdSlot.HeldPiece.Shape != null &&
+                    !_holdSlot.HeldPiece.Shape.IsRotationallySymmetric())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         public bool IsShowingFirstTimeTip { get; private set; }
         public HammerBoardTarget HammerOverlay => hammerOverlay;
 

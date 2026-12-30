@@ -140,7 +140,39 @@ namespace JellyBlockBlast.Core
             ["shop.equip"] = "EQUIP",
             ["shop.buy_fmt"] = "BUY {0} G",
             ["shop.room_bonus"] = "ROOM BONUS",
+            ["shop.theme_room_req_fmt"] = "COMPLETE {0}",
             ["shop.equipped_msg_fmt"] = "EQUIPPED {0}!",
+
+            // Phase 10.6: Bilingual Shop Catalog (4 Skins & 8 Themes)
+            ["shop.skin.jelly_classic.name"] = "Jelly Classic",
+            ["shop.skin.jelly_classic.sub"] = "Glossy vibrant jelly cubes",
+            ["shop.skin.candy_gummy.name"] = "Candy Gummy",
+            ["shop.skin.candy_gummy.sub"] = "Pastel sugar-coated & extra bouncy",
+            ["shop.skin.sushi_bento.name"] = "Sushi Bento",
+            ["shop.skin.sushi_bento.sub"] = "Salmon, Nori, Tamago, Avocado & Tuna",
+            ["shop.skin.cozy_cats.name"] = "Cozy Cats",
+            ["shop.skin.cozy_cats.sub"] = "Cute pastel kitty-face tiles",
+
+            ["shop.theme.default_theme.name"] = "Twilight Jelly",
+            ["shop.theme.default_theme.sub"] = "Deep indigo twilight glow",
+            ["shop.theme.sunny_pastel.name"] = "Sunny Pastel",
+            ["shop.theme.sunny_pastel.sub"] = "Warm sky & cream with coral frame",
+            ["shop.theme.sakura_izakaya.name"] = "Sakura Izakaya",
+            ["shop.theme.sakura_izakaya.sub"] = "Warm cedar wood & cherry blossoms",
+            ["shop.theme.midnight_neon.name"] = "Midnight Neon",
+            ["shop.theme.midnight_neon.sub"] = "OLED dark mode with electric accents",
+            ["shop.theme.cozy_studio.name"] = "Cozy Studio",
+            ["shop.theme.cozy_studio.sub"] = "Warm sage loft & amber lamp glow",
+            ["shop.theme.cozy_studio.req"] = "COMPLETE ROOM 1",
+            ["shop.theme.sakura_bar.name"] = "Sakura Bar",
+            ["shop.theme.sakura_bar.sub"] = "Lantern-lit hinoki wood & gold",
+            ["shop.theme.sakura_bar.req"] = "COMPLETE ROOM 2",
+            ["shop.theme.ocean_breeze.name"] = "Ocean Breeze",
+            ["shop.theme.ocean_breeze.sub"] = "Room 3 Bonus  •  Sunset coast",
+            ["shop.theme.ocean_breeze.req"] = "COMPLETE ROOM 3",
+            ["shop.theme.starlight_galaxy.name"] = "Starlight Galaxy",
+            ["shop.theme.starlight_galaxy.sub"] = "Room 4 Bonus  •  Aurora cosmos",
+            ["shop.theme.starlight_galaxy.req"] = "COMPLETE ROOM 4",
 
             // Room Decor Modal
             ["room.title"] = "DECOR ROOM",
@@ -186,6 +218,7 @@ namespace JellyBlockBlast.Core
             // Phase 9B: Revive / Second Chance
             ["revive.title"] = "SECOND CHANCE?",
             ["revive.subtitle"] = "Clear the center 4x4 + fresh 3 pieces!",
+            ["revive.subtitle_free_only"] = "You still have a FREE Booster ready to save this run!",
             ["revive.btn_fmt"] = "REVIVE ({0} G)",
             ["revive.need_gold_fmt"] = "NEED {0} G  (HAVE {1} G)",
             ["revive.use_free_booster"] = "USE FREE BOOSTER",
@@ -224,6 +257,32 @@ namespace JellyBlockBlast.Core
             ["room.theme.sakura_bar"] = "Sakura Bar Theme",
             ["room.theme.ocean_breeze"] = "Ocean Breeze Theme",
             ["room.theme.starlight_galaxy"] = "Starlight Galaxy Theme",
+
+            // Phase 10.6: Bilingual Room Decor Items (24 Items across Rooms 1-4)
+            ["room.item.studio_rug"] = "Pastel Rug",
+            ["room.item.studio_sofa"] = "Plush Sofa",
+            ["room.item.studio_desk"] = "Desk & Monitor",
+            ["room.item.studio_plant"] = "Potted Monstera",
+            ["room.item.studio_lamp"] = "Warm Floor Lamp",
+            ["room.item.studio_cat"] = "Sleeping Cat",
+            ["room.item.bar_tatami"] = "Tatami Mat",
+            ["room.item.bar_window"] = "Blossom Window",
+            ["room.item.bar_counter"] = "Hinoki Counter",
+            ["room.item.bar_lanterns"] = "Paper Lanterns",
+            ["room.item.bar_platter"] = "Sushi Platter",
+            ["room.item.bar_maneki"] = "Lucky Maneki",
+            ["room.item.cafe_deck"] = "Teak Deck Rug",
+            ["room.item.cafe_umbrella"] = "Coastal Parasol",
+            ["room.item.cafe_table"] = "Espresso Table",
+            ["room.item.cafe_bar"] = "Tiki Gelato Bar",
+            ["room.item.cafe_palms"] = "Potted Palm",
+            ["room.item.cafe_lights"] = "Bistro Fairy Lights",
+            ["room.item.star_rug"] = "Nebula Carpet",
+            ["room.item.star_dome"] = "Aurora Dome Window",
+            ["room.item.star_desk"] = "Astro Chart Desk",
+            ["room.item.star_telescope"] = "Brass Telescope",
+            ["room.item.star_orrery"] = "Glowing Orrery",
+            ["room.item.star_cat"] = "Astro Kitty",
 
             // Phase 9B: Share / Copy Score Card
             ["share.btn"] = "SHARE SCORE",
@@ -354,7 +413,39 @@ namespace JellyBlockBlast.Core
             ["shop.equip"] = "TRANG BỊ",
             ["shop.buy_fmt"] = "MUA {0} G",
             ["shop.room_bonus"] = "THƯỞNG PHÒNG",
+            ["shop.theme_room_req_fmt"] = "XONG {0}",
             ["shop.equipped_msg_fmt"] = "ĐÃ CHỌN {0}!",
+
+            // Phase 10.6: Bilingual Shop Catalog (4 Skins & 8 Themes)
+            ["shop.skin.jelly_classic.name"] = "Thạch Cổ Điển",
+            ["shop.skin.jelly_classic.sub"] = "Khối thạch trong bóng rực rỡ",
+            ["shop.skin.candy_gummy.name"] = "Kẹo Dẻo Ngọt",
+            ["shop.skin.candy_gummy.sub"] = "Kẹo phủ đường pastel nảy cực êm",
+            ["shop.skin.sushi_bento.name"] = "Hộp Sushi Bento",
+            ["shop.skin.sushi_bento.sub"] = "Cá hồi, rong biển, trứng cuộn & bơ",
+            ["shop.skin.cozy_cats.name"] = "Mèo Mũm Mĩm",
+            ["shop.skin.cozy_cats.sub"] = "Khối mặt mèo pastel siêu dễ thương",
+
+            ["shop.theme.default_theme.name"] = "Thạch Hoàng Hôn",
+            ["shop.theme.default_theme.sub"] = "Ánh chạng vạng tím dịu mắt",
+            ["shop.theme.sunny_pastel.name"] = "Nắng Pastel",
+            ["shop.theme.sunny_pastel.sub"] = "Trời ấm kem mịn & khung san hô",
+            ["shop.theme.sakura_izakaya.name"] = "Quán Hoa Anh Đào",
+            ["shop.theme.sakura_izakaya.sub"] = "Gỗ tuyết tùng ấm & cánh anh đào",
+            ["shop.theme.midnight_neon.name"] = "Đêm Neon",
+            ["shop.theme.midnight_neon.sub"] = "Nền tối OLED cùng đường sáng neon",
+            ["shop.theme.cozy_studio.name"] = "Studio Ấm Cúng",
+            ["shop.theme.cozy_studio.sub"] = "Gác xép xanh dịu & ánh đèn hổ phách",
+            ["shop.theme.cozy_studio.req"] = "XONG PHÒNG 1",
+            ["shop.theme.sakura_bar.name"] = "Quán Sushi Đèn Lồng",
+            ["shop.theme.sakura_bar.sub"] = "Gỗ hinoki ánh đèn lồng & sắc vàng",
+            ["shop.theme.sakura_bar.req"] = "XONG PHÒNG 2",
+            ["shop.theme.ocean_breeze.name"] = "Gió Biển Hoàng Hôn",
+            ["shop.theme.ocean_breeze.sub"] = "Thưởng Phòng 3  •  Bờ biển hoàng hôn",
+            ["shop.theme.ocean_breeze.req"] = "XONG PHÒNG 3",
+            ["shop.theme.starlight_galaxy.name"] = "Ngân Hà Ánh Sao",
+            ["shop.theme.starlight_galaxy.sub"] = "Thưởng Phòng 4  •  Cực quang vũ trụ",
+            ["shop.theme.starlight_galaxy.req"] = "XONG PHÒNG 4",
 
             // Room Decor Modal
             ["room.title"] = "TRANG TRÍ PHÒNG",
@@ -400,6 +491,7 @@ namespace JellyBlockBlast.Core
             // Phase 9B: Revive / Second Chance
             ["revive.title"] = "CƠ HỘI THỨ 2?",
             ["revive.subtitle"] = "Dọn sạch 4x4 giữa bàn + 3 khối mới!",
+            ["revive.subtitle_free_only"] = "Bạn vẫn còn Booster MIỄN PHÍ để cứu ván chơi này!",
             ["revive.btn_fmt"] = "CỨU BÀN ({0} G)",
             ["revive.need_gold_fmt"] = "CẦN {0} G  (ĐANG CÓ {1} G)",
             ["revive.use_free_booster"] = "DÙNG BOOSTER MIỄN PHÍ",
@@ -439,6 +531,32 @@ namespace JellyBlockBlast.Core
             ["room.theme.ocean_breeze"] = "Nền Gió Biển",
             ["room.theme.starlight_galaxy"] = "Nền Ngân Hà Sao",
 
+            // Phase 10.6: Bilingual Room Decor Items (24 Items across Rooms 1-4)
+            ["room.item.studio_rug"] = "Thảm Pastel",
+            ["room.item.studio_sofa"] = "Ghế Sofa Êm",
+            ["room.item.studio_desk"] = "Bàn & Màn Hình",
+            ["room.item.studio_plant"] = "Chậu Trầu Bà",
+            ["room.item.studio_lamp"] = "Đèn Đứng Ấm",
+            ["room.item.studio_cat"] = "Mèo Ngủ Trưa",
+            ["room.item.bar_tatami"] = "Chiếu Tatami",
+            ["room.item.bar_window"] = "Cửa Sổ Anh Đào",
+            ["room.item.bar_counter"] = "Quầy Gỗ Hinoki",
+            ["room.item.bar_lanterns"] = "Đèn Lồng Giấy",
+            ["room.item.bar_platter"] = "Đĩa Sushi Tươi",
+            ["room.item.bar_maneki"] = "Mèo Thần Tài",
+            ["room.item.cafe_deck"] = "Thảm Sàn Gỗ",
+            ["room.item.cafe_umbrella"] = "Ô Che Biển",
+            ["room.item.cafe_table"] = "Bàn Cà Phê",
+            ["room.item.cafe_bar"] = "Quầy Kem Tiki",
+            ["room.item.cafe_palms"] = "Chậu Cọ Biển",
+            ["room.item.cafe_lights"] = "Đèn Dây Lấp Lánh",
+            ["room.item.star_rug"] = "Thảm Tinh Vân",
+            ["room.item.star_dome"] = "Vòm Cực Quang",
+            ["room.item.star_desk"] = "Bàn Bản Đồ Sao",
+            ["room.item.star_telescope"] = "Kính Thiên Văn",
+            ["room.item.star_orrery"] = "Mô Hình Hành Tinh",
+            ["room.item.star_cat"] = "Mèo Phi Hành Gia",
+
             // Phase 9B: Share / Copy Score Card
             ["share.btn"] = "CHIA SẺ ĐIỂM",
             ["share.copied"] = "ĐÃ SAO CHÉP!",
@@ -474,6 +592,17 @@ namespace JellyBlockBlast.Core
             if (active.TryGetValue(key, out string val)) return val;
             if (EnTable.TryGetValue(key, out string fallback)) return fallback;
             return key;
+        }
+
+        public static string GetOrFallback(string key, string fallbackValue)
+        {
+            if (!string.IsNullOrEmpty(key))
+            {
+                Dictionary<string, string> active = _currentLanguage == LangVi ? ViTable : EnTable;
+                if (active.TryGetValue(key, out string val)) return val;
+                if (EnTable.TryGetValue(key, out string enVal)) return enVal;
+            }
+            return fallbackValue ?? string.Empty;
         }
 
         public static string Format(string key, object arg0)

@@ -449,7 +449,8 @@ namespace JellyBlockBlast.UI
             }
             else
             {
-                SetFeedback(Loc.Format("room.placed_msg_fmt", item.DisplayName.ToUpperInvariant()));
+                string itemName = Loc.GetOrFallback($"room.item.{item.ItemId}", item.DisplayName);
+                SetFeedback(Loc.Format("room.placed_msg_fmt", itemName.ToUpperInvariant()));
             }
 
             return true;
@@ -527,7 +528,7 @@ namespace JellyBlockBlast.UI
                 }
                 if (i < itemTitleTexts.Length && itemTitleTexts[i] != null)
                 {
-                    itemTitleTexts[i].text = item.DisplayName;
+                    itemTitleTexts[i].text = Loc.GetOrFallback($"room.item.{item.ItemId}", item.DisplayName);
                 }
                 if (i < itemButtonBgs.Length && itemButtonBgs[i] != null && i < itemCostTexts.Length && itemCostTexts[i] != null)
                 {

@@ -761,6 +761,19 @@ namespace JellyBlockBlast.Core
             return _cells[col, row];
         }
 
+        public int GetOccupiedCellCount()
+        {
+            int count = 0;
+            for (int r = 0; r < GridSize; r++)
+            {
+                for (int c = 0; c < GridSize; c++)
+                {
+                    if (_cells[c, r].Occupied) count++;
+                }
+            }
+            return count;
+        }
+
         /// <summary>
         /// Encodes the 8x8 board occupancy into a single 64-bit bitmask (bit = row * 8 + col).
         /// </summary>

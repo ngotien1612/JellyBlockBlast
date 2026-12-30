@@ -1773,8 +1773,8 @@ namespace JellyBlockBlast.Gameplay
                 return;
             }
 
-            // Phase 9B & 10.5: Offer Second Chance / Revive ONCE per run (or Free Booster rescue if player still holds free boosters)
-            bool hasFreeBooster = boosterManager != null && boosterManager.HasAnyFreeBooster;
+            // Phase 9B, 10.5 & 10.6: Offer Second Chance / Revive ONCE per run (or usable Free Booster rescue)
+            bool hasFreeBooster = boosterManager != null && boosterManager.HasAnyUsableFreeBooster();
             if ((!_reviveUsedThisRun || hasFreeBooster) && reviveUI != null)
             {
                 ClearIdleAutoHint();
@@ -1850,6 +1850,16 @@ namespace JellyBlockBlast.Gameplay
                 if (_currentMode == GameMode.Level)
                 {
                     if (revSum.GemsCollected > 0) levelController.RecordClearedGems(revSum.GemsCollected);
+                    if (revSum.BossHits > 0)
+                    {
+                        Vector3 bossWorld = gridManager.GetCellWorldPosition(revSum.LastBossHitCell.x, revSum.LastBossHitCell.y);
+                        hudUI.ShowPopupAtWorld(
+                            revSum.BossDefeated ? Loc.Get("fx.boss_defeated") : Loc.Get("fx.boss_bonk"),
+                            revSum.BossDefeated ? new Color(1.0f, 0.86f, 0.22f, 1f) : new Color(1.0f, 0.36f, 0.78f, 1f),
+                            bossWorld,
+                            fontSize: 56,
+                            yOffset: 94f);
+                    }
                     hudUI.SetLevelObjectiveText(levelController.BuildObjectiveHudText(_score, gridManager));
                 }
                 else if (_currentMode == GameMode.Gravity)
